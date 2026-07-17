@@ -572,9 +572,38 @@ function renderAssign() {
     });
   });
   document.getElementById("zoomIn").onclick = () => { state.zoom = Math.min(1.8, state.zoom + .1); renderAssign(); };
-  document.getElementById("zoomOut").onclick = () => { state.zoom = Math.max(.45, state.zoom - .1); renderAssign(); };
-  document.getElementById("resetView").onclick = () => { state.pan = { x: -360, y: -230 }; state.zoom = 1; renderAssign(); };
+  document.getElementById("zoomOut").onclick = () => { state.zoom = Math.max(.35, state.zoom - .1); renderAssign(); };
+  document.getElementById("resetView").onclick = centerAssignCanvas;
   enablePan();
+}
+
+function applyAssignTransform() {
+  const map = document.getElementById("seatMap");
+  if (map) map.style.transform = `translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})`;
+}
+
+function centerAssignCanvas() {
+  const canvas = document.getElementById("assignCanvas");
+  const map = document.getElementById("seatMap");
+  if (!canvas || !map) return;
+
+  const contentWidth = map.offsetWidth || map.scrollWidth;
+  const contentHeight = map.offsetHeight || map.scrollHeight;
+  if (!contentWidth || !contentHeight) return;
+
+  const horizontalPadding = 96;
+  const topPadding = 92;
+  const bottomPadding = 70;
+  const availableWidth = Math.max(280, canvas.clientWidth - horizontalPadding * 2);
+  const availableHeight = Math.max(220, canvas.clientHeight - topPadding - bottomPadding);
+  const fitZoom = Math.min(availableWidth / contentWidth, availableHeight / contentHeight);
+
+  state.zoom = Math.max(.35, Math.min(1.15, fitZoom));
+  state.pan = {
+    x: -(contentWidth * state.zoom) / 2,
+    y: -(contentHeight * state.zoom) / 2 + (topPadding - bottomPadding) / 2
+  };
+  applyAssignTransform();
 }
 
 function enablePan() {
@@ -614,8 +643,7 @@ function enablePan() {
       return;
     }
     state.pan = { x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y };
-    const map = document.getElementById("seatMap");
-    if (map) map.style.transform = `translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})`;
+    applyAssignTransform();
     event.preventDefault();
   };
   canvas.addEventListener("mousedown", onMouseDown);
