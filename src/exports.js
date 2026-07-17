@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { csvEscape } = require("./utils");
+const { csvEscape, formatBeijingDateTime } = require("./utils");
 
 function seatSortValue(seatCode) {
   const match = /^([A-J])(\d{1,2})$/.exec(seatCode || "");
@@ -17,7 +17,7 @@ function checkinCsv(customers) {
       customer.manager,
       customer.seatCode || "",
       customer.checkedInAt ? "已签到" : "未签到",
-      customer.checkedInAt || ""
+      formatBeijingDateTime(customer.checkedInAt)
     ]);
   }
   return Buffer.from("\uFEFF" + rows.map(row => row.map(csvEscape).join(",")).join("\r\n"), "utf8");

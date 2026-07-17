@@ -72,6 +72,25 @@ function formatCnTime(iso) {
   return `${parts.month}月${parts.day}日${parts.hour}:${parts.minute}`;
 }
 
+function formatBeijingDateTime(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  }).formatToParts(date).reduce((acc, part) => {
+    acc[part.type] = part.value;
+    return acc;
+  }, {});
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
 function csvEscape(value) {
   const textValue = value == null ? "" : String(value);
   if (/[",\r\n]/.test(textValue)) return `"${textValue.replace(/"/g, '""')}"`;
@@ -95,6 +114,7 @@ module.exports = {
   token,
   nowIso,
   formatCnTime,
+  formatBeijingDateTime,
   csvEscape,
   sendDownload
 };
