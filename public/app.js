@@ -513,6 +513,11 @@ function renderAssign() {
     return true;
   });
   const panelTitle = isUnassignedView ? `未排座 · ${unassignedCustomers.length}人` : `${esc(state.selectedManager)} · ${selectedCustomers.length}人`;
+  const panelAssignedCount = selectedCustomers.filter(c => c.seatCode).length;
+  const panelUnassignedCount = selectedCustomers.length - panelAssignedCount;
+  const panelStats = isUnassignedView
+    ? [`空座 ${emptySeatCount} 个`, `未排 ${unassignedCustomers.length} 人`]
+    : [`未排座 ${panelUnassignedCount} 人`, `已排座 ${panelAssignedCount} 人`];
   shell(h`
     <section class="workspace assign">
       <aside class="manager-rail">
@@ -526,7 +531,7 @@ function renderAssign() {
         </div>
         ${state.selectedManager ? h`<div class="floating-panel">
           <h2>${panelTitle}</h2>
-          <div class="panel-stats"><span>空座 ${emptySeatCount} 个</span><span>未排 ${unassignedCustomers.length} 人</span></div>
+          <div class="panel-stats">${panelStats.map(item => `<span>${item}</span>`).join("")}</div>
           <input id="managerSearch" placeholder="搜索客户" value="${esc(state.managerSearch)}">
           ${isUnassignedView ? "" : `<div class="mode-row" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
             <button data-filter="all" class="${state.managerFilter === "all" ? "active" : ""}">全部</button>
