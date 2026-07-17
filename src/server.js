@@ -135,12 +135,38 @@ async function routeApi(req, res, url) {
       if (!user) return;
       const customers = store.listCustomers();
       const layout = store.getLayout();
+      const chairCount = layout ? layout.cells.filter(cell => cell.type === "chair").length : 0;
+      const assignedCount = customers.filter(c => c.seatCode).length;
+      const checkedInCount = customers.filter(c => c.checkedInAt).length;
+      const managerMap = new Map();
+      for (const customer of customers) {
+        if (!managerMap.has(customer.manager)) {
+          managerMap.set(customer.manager, {
+            manager: customer.manager,
+            customerCount: 0,
+            assignedCount: 0,
+            checkedInCount: 0
+          });
+        }
+        const stat = managerMap.get(customer.manager);
+        stat.customerCount += 1;
+        if (customer.seatCode) stat.assignedCount += 1;
+        if (customer.checkedInAt) stat.checkedInCount += 1;
+      }
+      const managerStats = [...managerMap.values()].map(stat => ({
+        ...stat,
+        checkinRate: stat.customerCount ? Math.round(stat.checkedInCount / stat.customerCount * 100) : 0
+      }));
       json(res, 200, {
         user: { username: user.username, role: user.role },
         hasLayout: Boolean(layout),
         customerCount: customers.length,
-        assignedCount: customers.filter(c => c.seatCode).length,
-        checkedInCount: customers.filter(c => c.checkedInAt).length
+        assignedCount,
+        unassignedCount: customers.length - assignedCount,
+        checkedInCount,
+        seatCount: chairCount,
+        emptySeatCount: Math.max(0, chairCount - assignedCount),
+        managerStats
       });
       return;
     }

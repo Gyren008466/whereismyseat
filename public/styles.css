@@ -171,6 +171,230 @@ input, select {
   justify-content: flex-end;
 }
 
+.home-dashboard {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1.1fr;
+  gap: 16px;
+}
+
+.dashboard-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255,255,255,.92);
+  padding: 16px;
+  box-shadow: 0 12px 30px rgba(15,23,42,.07);
+}
+
+.dashboard-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dashboard-title span {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.dashboard-title small {
+  min-height: 24px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #1d4ed8;
+  font-weight: 800;
+}
+
+.metric-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metric-pair div,
+.big-metric {
+  min-height: 94px;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e3eaf5;
+}
+
+.metric-pair b,
+.big-metric b {
+  font-size: 34px;
+  line-height: 1;
+}
+
+.metric-pair span,
+.big-metric span {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.capacity-card .metric-pair div:first-child {
+  background: #eef4ff;
+  border-color: #d8e5ff;
+}
+
+.capacity-card .metric-pair div:last-child {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+}
+
+.metric-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.metric-row span {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #f1f5fb;
+  color: #52627a;
+}
+
+.metric-row b {
+  color: var(--text);
+}
+
+.progress-block {
+  display: grid;
+  gap: 8px;
+}
+
+.progress-head,
+.progress-caption {
+  display: flex;
+  justify-content: space-between;
+  color: #52627a;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.progress-head b {
+  color: var(--text);
+}
+
+.progress-track {
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e7edf6;
+  box-shadow: inset 0 1px 2px rgba(15,23,42,.12);
+}
+
+.progress-fill {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 0%, rgba(255,255,255,.42) 45%, transparent 70%);
+  animation: progress-flow 1.35s linear infinite;
+}
+
+.progress-track.complete .progress-fill::after {
+  animation: none;
+  background: rgba(255,255,255,.18);
+}
+
+.seat-tone {
+  background: linear-gradient(90deg, #2563eb, #06b6d4);
+}
+
+.checkin-tone {
+  background: linear-gradient(90deg, #16a34a, #84cc16);
+}
+
+@keyframes progress-flow {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.manager-dashboard {
+  grid-column: 1 / -1;
+}
+
+.manager-stat-head,
+.manager-stat-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) repeat(4, minmax(74px, .5fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.manager-stat-head {
+  padding: 0 10px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.manager-stat-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.manager-stat-row {
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #e1e8f3;
+  border-radius: 8px;
+  background: #fbfdff;
+}
+
+.manager-stat-row b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manager-stat-row span,
+.manager-stat-row em {
+  font-style: normal;
+  text-align: center;
+  font-weight: 800;
+}
+
+.manager-stat-row em {
+  min-height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #1d4ed8;
+}
+
+.empty-dashboard {
+  grid-column: 1 / -1;
+  padding: 18px;
+  border: 1px dashed #cdd8e8;
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .workspace {
   height: calc(100vh - 58px);
   display: grid;
@@ -745,8 +969,16 @@ th {
 }
 
 @media (max-width: 980px) {
-  .home-grid, .import-layout, .qr-area {
+  .home-grid, .home-dashboard, .import-layout, .qr-area {
     grid-template-columns: 1fr;
+  }
+  .manager-stat-list {
+    grid-template-columns: 1fr;
+  }
+  .manager-stat-head,
+  .manager-stat-row {
+    grid-template-columns: minmax(90px, 1fr) repeat(4, minmax(48px, .5fr));
+    font-size: 13px;
   }
   .workspace {
     grid-template-columns: 220px 1fr;

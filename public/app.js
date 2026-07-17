@@ -155,6 +155,24 @@ function render() {
 
 function renderHome() {
   const canEditChairs = state.user.role === "super_admin";
+  const status = state.status || {};
+  const seatCount = status.seatCount || 0;
+  const emptySeatCount = status.emptySeatCount || 0;
+  const customerCount = status.customerCount || 0;
+  const assignedCount = status.assignedCount || 0;
+  const unassignedCount = status.unassignedCount ?? Math.max(0, customerCount - assignedCount);
+  const checkedInCount = status.checkedInCount || 0;
+  const seatingPercent = customerCount ? Math.round(assignedCount / customerCount * 100) : 0;
+  const checkinPercent = customerCount ? Math.round(checkedInCount / customerCount * 100) : 0;
+  const managerStats = status.managerStats || [];
+  const progressBar = (label, value, total, percent, tone) => h`
+    <div class="progress-block">
+      <div class="progress-head"><span>${label}</span><b>${total ? `${value}/${total}` : "暂无数据"}</b></div>
+      <div class="progress-track ${percent >= 100 && total ? "complete" : ""}">
+        <div class="progress-fill ${tone}" style="width:${Math.min(100, percent)}%"></div>
+      </div>
+      <div class="progress-caption">${percent >= 100 && total ? "已完成" : `${percent}%`}</div>
+    </div>`;
   shell(h`
     <main class="page">
       <section class="home-grid">
@@ -175,12 +193,39 @@ function renderHome() {
         <button data-open="qr">生成签到二维码</button>
         <a href="/api/exports/signin.docx"><button>生成签到表</button></a>
       </section>
-      <div class="notice">
-        当前状态：${state.status.hasLayout ? "已摆椅子" : "未摆椅子"} ·
-        客户 ${state.status.customerCount || 0} 人 ·
-        已排座 ${state.status.assignedCount || 0} 人 ·
-        已签到 ${state.status.checkedInCount || 0} 人
-      </div>
+      <section class="home-dashboard">
+        <article class="dashboard-card capacity-card">
+          <div class="dashboard-title"><span>座席容量</span><small>${status.hasLayout ? "已摆椅子" : "待摆椅子"}</small></div>
+          <div class="metric-pair">
+            <div><b>${seatCount}</b><span>座位总数</span></div>
+            <div><b>${emptySeatCount}</b><span>空座数量</span></div>
+          </div>
+        </article>
+        <article class="dashboard-card">
+          <div class="dashboard-title"><span>排座推进</span><small>${seatingPercent >= 100 && customerCount ? "完成" : "进行中"}</small></div>
+          <div class="metric-row"><span>客户总数 <b>${customerCount}</b></span><span>已排座 <b>${assignedCount}</b></span><span>未排座 <b>${unassignedCount}</b></span></div>
+          ${progressBar("排座进度", assignedCount, customerCount, seatingPercent, "seat-tone")}
+        </article>
+        <article class="dashboard-card">
+          <div class="dashboard-title"><span>签到热力</span><small>${checkinPercent >= 100 && customerCount ? "完成" : "现场更新"}</small></div>
+          <div class="big-metric"><b>${checkedInCount}</b><span>已签到人数</span></div>
+          ${progressBar("签到进度", checkedInCount, customerCount, checkinPercent, "checkin-tone")}
+        </article>
+        <article class="dashboard-card manager-dashboard">
+          <div class="dashboard-title"><span>客户经理完成度</span><small>${managerStats.length} 位客户经理</small></div>
+          <div class="manager-stat-head"><span>客户经理</span><span>客户</span><span>排座</span><span>签到</span><span>签到率</span></div>
+          <div class="manager-stat-list">
+            ${managerStats.length ? managerStats.map(stat => h`
+              <div class="manager-stat-row">
+                <b>${esc(stat.manager)}</b>
+                <span>${stat.customerCount}</span>
+                <span>${stat.assignedCount}</span>
+                <span>${stat.checkedInCount}</span>
+                <em>${stat.checkinRate}%</em>
+              </div>`).join("") : `<div class="empty-dashboard">导入客户名单后展示完成度</div>`}
+          </div>
+        </article>
+      </section>
     </main>`);
 
   document.querySelectorAll("[data-open]").forEach(button => {
