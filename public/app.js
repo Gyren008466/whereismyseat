@@ -1,0 +1,579 @@
+const app = document.getElementById("app");
+const toastEl = document.getElementById("toast");
+
+const letters = "ABCDEFGHIJ".split("");
+const defaultColors = {
+  A: "#ef4444", B: "#22c55e", C: "#2563eb", D: "#d97706", E: "#db2777",
+  F: "#0891b2", G: "#7c3aed", H: "#65a30d", I: "#475569", J: "#e11d48"
+};
+
+const state = {
+  user: null,
+  view: "home",
+  layout: null,
+  customers: [],
+  chairBrush: "chair",
+  activeLetter: "A",
+  colors: { ...defaultColors },
+  importPreview: null,
+  selectedManager: null,
+  managerFilter: "all",
+  managerSearch: "",
+  pan: { x: -360, y: -230 },
+  zoom: 1
+};
+
+function toast(message) {
+  toastEl.textContent = message;
+  toastEl.hidden = false;
+  clearTimeout(toastEl.timer);
+  toastEl.timer = setTimeout(() => toastEl.hidden = true, 2600);
+}
+
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    headers: { "content-type": "application/json", ...(options.headers || {}) },
+    credentials: "same-origin",
+    ...options
+  });
+  const contentType = response.headers.get("content-type") || "";
+  const data = contentType.includes("application/json") ? await response.json() : await response.text();
+  if (!response.ok) throw new Error(data.error || data || "请求失败");
+  return data;
+}
+
+function h(strings, ...values) {
+  return strings.map((part, index) => part + (values[index] ?? "")).join("");
+}
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+async function init() {
+  try {
+    const data = await api("/api/me");
+    state.user = data.user;
+    await loadStatus();
+    render();
+  } catch {
+    renderLogin();
+  }
+}
+
+async function loadStatus() {
+  const data = await api("/api/status");
+  state.status = data;
+}
+
+function renderLogin() {
+  app.innerHTML = h`
+    <main class="login-page">
+      <form class="login-card" id="loginForm">
+        <h1>活动座位后台</h1>
+        <p>请输入管理员账号密码。</p>
+        <div class="field"><label>账号</label><input name="username" autocomplete="username" required></div>
+        <div class="field"><label>密码</label><input name="password" type="password" autocomplete="current-password" required></div>
+        <div class="field"><button class="primary" style="width:100%">登录</button></div>
+        <p class="muted">默认本地账号：adminA/adminA123，adminB/adminB123。部署时请用环境变量修改密码。</p>
+      </form>
+    </main>`;
+  document.getElementById("loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      const data = await api("/api/login", {
+        method: "POST",
+        body: JSON.stringify(Object.fromEntries(form))
+      });
+      state.user = data.user;
+      await loadStatus();
+      render();
+    } catch (error) {
+      toast(error.message);
+    }
+  });
+}
+
+function shell(content) {
+  app.innerHTML = h`
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand"><span>活动座位后台</span></div>
+        <div class="top-actions">
+          <span class="muted">${esc(state.user.username)} · ${state.user.role === "super_admin" ? "最高权限" : "管理员"}</span>
+          <button id="homeBtn">首页</button>
+          <button id="logoutBtn">退出</button>
+        </div>
+      </header>
+      ${content}
+    </div>`;
+  document.getElementById("homeBtn").onclick = async () => {
+    state.view = "home";
+    await loadStatus();
+    render();
+  };
+  document.getElementById("logoutBtn").onclick = async () => {
+    await api("/api/logout", { method: "POST", body: "{}" });
+    renderLogin();
+  };
+}
+
+function render() {
+  if (state.view === "home") renderHome();
+  if (state.view === "chairs") renderChairEditor();
+  if (state.view === "import") renderImport();
+  if (state.view === "assign") renderAssign();
+  if (state.view === "qr") renderQr();
+}
+
+function renderHome() {
+  shell(h`
+    <main class="page">
+      <section class="home-grid">
+        <article class="module-card">
+          <div><h2>摆椅子🔒</h2><p>设置 LED、A-J 椅子编号、过道和椅子颜色。</p></div>
+          <button class="primary" data-open="chairs">进入</button>
+        </article>
+        <article class="module-card">
+          <div><h2>导入客户名单</h2><p>下载模板、上传名单、比对变更、手动增删改，并查看签到状态。</p></div>
+          <button class="primary" data-open="import">进入</button>
+        </article>
+        <article class="module-card">
+          <div><h2>排座位</h2><p>按客户经理展开名单，把客户拖到椅子上，实时保存。</p></div>
+          <button class="primary" data-open="assign">进入</button>
+        </article>
+      </section>
+      <section class="tool-strip">
+        <button data-open="qr">生成签到二维码</button>
+        <a href="/api/exports/signin.docx"><button>生成签到表</button></a>
+      </section>
+      <div class="notice">
+        当前状态：${state.status.hasLayout ? "已摆椅子" : "未摆椅子"} ·
+        客户 ${state.status.customerCount || 0} 人 ·
+        已排座 ${state.status.assignedCount || 0} 人 ·
+        已签到 ${state.status.checkedInCount || 0} 人
+      </div>
+    </main>`);
+
+  document.querySelectorAll("[data-open]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const target = button.dataset.open;
+      if (target === "chairs") {
+        if (state.user.role !== "super_admin") {
+          toast("暂无权限");
+          return;
+        }
+        if (state.status.hasLayout && !confirm("管理员已经摆好了椅子，确定要修改吗？")) return;
+        await loadLayout();
+      }
+      if (target === "import") await loadCustomers();
+      if (target === "assign") await loadAssignmentData();
+      state.view = target;
+      render();
+    });
+  });
+}
+
+async function loadLayout() {
+  const data = await api("/api/layout");
+  state.layout = data.layout || {
+    rows: 18,
+    cols: 30,
+    colors: { ...defaultColors },
+    cells: []
+  };
+  state.colors = { ...defaultColors, ...(state.layout.colors || {}) };
+}
+
+function cellKey(row, col) {
+  return `${row}-${col}`;
+}
+
+function nextSeatNumber(letter) {
+  const used = new Set(state.layout.cells.filter(c => c.type === "chair" && c.letter === letter).map(c => c.seatNumber));
+  for (let i = 1; i <= 30; i++) if (!used.has(i)) return i;
+  return null;
+}
+
+function renderChairEditor() {
+  const cells = new Map(state.layout.cells.map(cell => [cellKey(cell.row, cell.col), cell]));
+  shell(h`
+    <section class="workspace">
+      <aside class="side">
+        <h2>编辑模式</h2>
+        <div class="mode-row">
+          <button class="${state.chairBrush === "chair" ? "active" : ""}" data-brush="chair">座位刷</button>
+          <button class="${state.chairBrush === "aisle" ? "active" : ""}" data-brush="aisle">过道刷</button>
+          <button class="${state.chairBrush === "erase" ? "active" : ""}" data-brush="erase">橡皮擦</button>
+        </div>
+        <h2>座位字母</h2>
+        <div class="letters">
+          ${letters.map(letter => {
+            const count = state.layout.cells.filter(c => c.type === "chair" && c.letter === letter).length;
+            return h`<button class="letter-card ${state.activeLetter === letter ? "active" : ""}" data-letter="${letter}">
+              <b style="color:${state.colors[letter]}">${letter}</b>
+              <span>${count}/30</span>
+              <input class="color-input" type="color" value="${state.colors[letter]}" data-color="${letter}">
+            </button>`;
+          }).join("")}
+        </div>
+        <div class="notice">选中字母后，点哪个空格，哪个空格就生成下一个编号。每个字母最多 30 个椅子。</div>
+      </aside>
+      <main class="chair-canvas-shell">
+        <div class="chair-stage">
+          <div class="fixed-led">LED</div>
+          <div class="grid-editor">
+            ${Array.from({ length: state.layout.rows * state.layout.cols }, (_, index) => {
+              const row = Math.floor(index / state.layout.cols) + 1;
+              const col = index % state.layout.cols + 1;
+              const cell = cells.get(cellKey(row, col));
+              if (!cell) return `<div class="cell blank" data-row="${row}" data-col="${col}"></div>`;
+              if (cell.type === "aisle") return `<div class="cell aisle" data-row="${row}" data-col="${col}">道</div>`;
+              return `<div class="cell chair" style="color:${cell.color}" data-row="${row}" data-col="${col}">${cell.seatCode}</div>`;
+            }).join("")}
+          </div>
+        </div>
+      </main>
+      <aside class="right-panel">
+        <h2>保存</h2>
+        <button class="primary" id="saveLayout">保存布局并返回首页</button>
+        <div class="notice">保存后，排座位页面会使用这张最新椅子图。</div>
+      </aside>
+    </section>`);
+
+  document.querySelectorAll("[data-brush]").forEach(button => button.onclick = () => {
+    state.chairBrush = button.dataset.brush;
+    renderChairEditor();
+  });
+  document.querySelectorAll("[data-letter]").forEach(button => button.onclick = event => {
+    if (event.target.matches("input")) return;
+    state.activeLetter = button.dataset.letter;
+    state.chairBrush = "chair";
+    renderChairEditor();
+  });
+  document.querySelectorAll("[data-color]").forEach(input => input.onchange = () => {
+    state.colors[input.dataset.color] = input.value;
+    for (const cell of state.layout.cells) {
+      if (cell.letter === input.dataset.color) cell.color = input.value;
+    }
+    renderChairEditor();
+  });
+  document.querySelectorAll(".grid-editor .cell").forEach(cellEl => cellEl.onclick = () => {
+    const row = Number(cellEl.dataset.row);
+    const col = Number(cellEl.dataset.col);
+    state.layout.cells = state.layout.cells.filter(cell => !(cell.row === row && cell.col === col));
+    if (state.chairBrush === "chair") {
+      const number = nextSeatNumber(state.activeLetter);
+      if (!number) {
+        toast(`${state.activeLetter} 最多只能摆 30 个椅子`);
+        return;
+      }
+      state.layout.cells.push({
+        type: "chair",
+        row,
+        col,
+        letter: state.activeLetter,
+        seatNumber: number,
+        seatCode: `${state.activeLetter}${number}`,
+        color: state.colors[state.activeLetter]
+      });
+    }
+    if (state.chairBrush === "aisle") state.layout.cells.push({ type: "aisle", row, col });
+    renderChairEditor();
+  });
+  document.getElementById("saveLayout").onclick = async () => {
+    await api("/api/layout", { method: "PUT", body: JSON.stringify({ ...state.layout, colors: state.colors }) });
+    toast("椅子布局已保存");
+    state.view = "home";
+    await loadStatus();
+    render();
+  };
+}
+
+async function loadCustomers() {
+  const data = await api("/api/customers");
+  state.customers = data.customers;
+}
+
+function renderImport() {
+  const query = (document.getElementById("customerSearch")?.value || "").trim();
+  const rows = state.customers.filter(c => !query || `${c.name}${c.phoneTail}${c.manager}`.includes(query));
+  shell(h`
+    <main class="page">
+      <section class="import-layout">
+        <div class="panel">
+          <h2>导入客户名单</h2>
+          <a href="/api/customers/template"><button>下载 CSV 模板</button></a>
+          <div class="notice">客户经理代报名时，请填写客户本人手机尾号后四位，勿填客户经理手机号。</div>
+          <input id="uploadFile" type="file" accept=".csv,.xlsx">
+          <button class="primary" id="previewUpload" style="margin-top:10px;width:100%">上传并比对</button>
+          <div id="previewBox"></div>
+          <h2 style="margin-top:18px">手动新增</h2>
+          <input id="newName" placeholder="客户姓名" style="margin-bottom:8px">
+          <input id="newPhone" placeholder="手机尾号后四位" maxlength="4" style="margin-bottom:8px">
+          <input id="newManager" placeholder="客户经理名字" style="margin-bottom:8px">
+          <button id="addCustomer">新增客户</button>
+        </div>
+        <div class="panel">
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+            <h2>客户名单</h2>
+            <a href="/api/exports/checkins.csv"><button>导出签到情况</button></a>
+          </div>
+          <input id="customerSearch" placeholder="搜索姓名、尾号、客户经理" value="${esc(query)}">
+          <table style="margin-top:10px">
+            <thead><tr><th>客户姓名</th><th>尾号</th><th>客户经理</th><th>签到</th><th>座位</th><th>操作</th></tr></thead>
+            <tbody>
+              ${rows.map(c => h`<tr data-id="${c.id}">
+                <td><input data-edit="name" value="${esc(c.name)}"></td>
+                <td><input data-edit="phoneTail" value="${esc(c.phoneTail)}" maxlength="4"></td>
+                <td><input data-edit="manager" value="${esc(c.manager)}"></td>
+                <td><span class="status ${c.checkedInAt ? "done" : ""}">${c.checkedInAt ? "已签到" : "未签到"}</span></td>
+                <td>${esc(c.seatCode || "未排")}</td>
+                <td><button data-save="${c.id}">保存</button><button class="danger" data-delete="${c.id}">删除</button></td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>`);
+
+  document.getElementById("customerSearch").oninput = renderImport;
+  document.getElementById("previewUpload").onclick = previewUpload;
+  document.getElementById("addCustomer").onclick = addCustomer;
+  document.querySelectorAll("[data-save]").forEach(button => button.onclick = () => saveCustomer(button.dataset.save));
+  document.querySelectorAll("[data-delete]").forEach(button => button.onclick = () => deleteCustomer(button.dataset.delete));
+}
+
+async function readFilePayload(file) {
+  if (file.name.toLowerCase().endsWith(".xlsx")) {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return { filename: file.name, base64: btoa(binary) };
+  }
+  return { filename: file.name, text: await file.text() };
+}
+
+async function previewUpload() {
+  const file = document.getElementById("uploadFile").files[0];
+  if (!file) {
+    toast("请选择文件");
+    return;
+  }
+  try {
+    const payload = await readFilePayload(file);
+    const result = await api("/api/customers/preview", { method: "POST", body: JSON.stringify(payload) });
+    state.importPreview = result.customers;
+    const c = result.comparison;
+    const box = document.getElementById("previewBox");
+    box.innerHTML = h`<div class="notice">
+      ${c.previousTime ? `对比上次上传的名单（${c.previousTime}），` : "首次上传，"}
+      ${c.unchanged ? "本次上传与上次名单一致。" : `本次上传新增了${c.added.length}个客户名单：${c.added.map(x => esc(x.name)).join("、") || "无"}；删除了${c.removed.length}个客户名单：${c.removed.map(x => esc(x.name)).join("、") || "无"}。`}
+      请确认。
+      <div style="margin-top:10px"><button class="primary" id="commitImport">确认更新本次数据</button></div>
+    </div>`;
+    document.getElementById("commitImport").onclick = async () => {
+      const data = await api("/api/customers/commit", { method: "POST", body: JSON.stringify({ customers: state.importPreview }) });
+      state.customers = data.customers;
+      toast("名单已更新");
+      renderImport();
+    };
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function addCustomer() {
+  try {
+    const data = await api("/api/customers", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.getElementById("newName").value,
+        phoneTail: document.getElementById("newPhone").value,
+        manager: document.getElementById("newManager").value
+      })
+    });
+    state.customers = data.customers;
+    renderImport();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function saveCustomer(id) {
+  const row = document.querySelector(`tr[data-id="${id}"]`);
+  const body = {};
+  row.querySelectorAll("[data-edit]").forEach(input => body[input.dataset.edit] = input.value);
+  try {
+    const data = await api(`/api/customers/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    state.customers = data.customers;
+    toast("已保存");
+    renderImport();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function deleteCustomer(id) {
+  if (!confirm("确定删除这个客户吗？")) return;
+  const data = await api(`/api/customers/${id}`, { method: "DELETE" });
+  state.customers = data.customers;
+  renderImport();
+}
+
+async function loadAssignmentData() {
+  const data = await api("/api/assignments");
+  state.layout = data.layout;
+  state.customers = data.customers;
+  state.colors = { ...defaultColors, ...(data.layout?.colors || {}) };
+  if (!state.selectedManager) {
+    const first = [...new Set(state.customers.map(c => c.manager))][0];
+    state.selectedManager = first || null;
+  }
+}
+
+function renderAssign() {
+  if (!state.layout) {
+    shell(`<main class="page"><div class="notice">请先让 adminA 进入“摆椅子”创建布局。</div></main>`);
+    return;
+  }
+  const managers = [...new Set(state.customers.map(c => c.manager))];
+  const cells = new Map(state.layout.cells.map(c => [cellKey(c.row, c.col), c]));
+  const assignedBySeat = new Map(state.customers.filter(c => c.seatCode).map(c => [c.seatCode, c]));
+  const selectedCustomers = state.customers.filter(c => c.manager === state.selectedManager);
+  const panelCustomers = selectedCustomers.filter(c => {
+    if (state.managerFilter === "assigned" && !c.seatCode) return false;
+    if (state.managerFilter === "unassigned" && c.seatCode) return false;
+    if (state.managerSearch && !c.name.includes(state.managerSearch)) return false;
+    return true;
+  });
+  shell(h`
+    <section class="workspace assign">
+      <aside class="manager-rail">
+        ${managers.map(manager => `<button class="manager-pill ${manager === state.selectedManager ? "active" : ""}" title="${esc(manager)}" data-manager="${esc(manager)}">${esc(manager[0] || "?")}</button>`).join("")}
+      </aside>
+      <main class="assign-canvas" id="assignCanvas">
+        <div class="assign-toolbar">
+          <button id="zoomOut">-</button><button id="zoomIn">+</button><button id="resetView">居中</button><span class="status">已保存</span>
+        </div>
+        ${state.selectedManager ? h`<div class="floating-panel">
+          <h2>${esc(state.selectedManager)} · ${selectedCustomers.length}人</h2>
+          <input id="managerSearch" placeholder="搜索客户" value="${esc(state.managerSearch)}">
+          <div class="mode-row" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
+            <button data-filter="all" class="${state.managerFilter === "all" ? "active" : ""}">全部</button>
+            <button data-filter="unassigned" class="${state.managerFilter === "unassigned" ? "active" : ""}">未排</button>
+            <button data-filter="assigned" class="${state.managerFilter === "assigned" ? "active" : ""}">已排</button>
+          </div>
+          ${panelCustomers.map(c => h`<div class="customer-row ${c.seatCode ? "done" : ""}" draggable="true" data-customer="${c.id}">
+            <span>${esc(c.name)}</span><span class="status ${c.seatCode ? "done" : ""}">${c.seatCode ? "已排座" : "未排座"}</span>
+          </div>`).join("")}
+        </div>` : ""}
+        <div class="seat-map" id="seatMap" style="transform:translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})">
+          <div class="fixed-led">LED</div>
+          <div class="seat-grid" style="grid-template-columns:repeat(${state.layout.cols},58px);grid-template-rows:repeat(${state.layout.rows},40px)">
+            ${Array.from({ length: state.layout.rows * state.layout.cols }, (_, index) => {
+              const row = Math.floor(index / state.layout.cols) + 1;
+              const col = index % state.layout.cols + 1;
+              const cell = cells.get(cellKey(row, col));
+              if (!cell) return `<div></div>`;
+              if (cell.type === "aisle") return `<div class="assign-aisle">道</div>`;
+              const customer = assignedBySeat.get(cell.seatCode);
+              const color = cell.color || state.colors[cell.letter] || "#2563eb";
+              const hit = customer && customer.manager === state.selectedManager;
+              const dim = customer && state.selectedManager && customer.manager !== state.selectedManager;
+              return `<div class="assign-seat ${customer ? "occupied" : ""} ${hit ? "manager-hit" : ""} ${dim ? "dimmed" : ""}"
+                style="color:${customer ? "#111827" : color};border-color:${color}"
+                data-seat="${cell.seatCode}">
+                ${esc(customer ? customer.name : cell.seatCode)}
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
+      </main>
+    </section>`);
+
+  document.querySelectorAll("[data-manager]").forEach(button => button.onclick = () => {
+    state.selectedManager = button.dataset.manager;
+    state.managerSearch = "";
+    renderAssign();
+  });
+  document.querySelectorAll("[data-filter]").forEach(button => button.onclick = () => {
+    state.managerFilter = button.dataset.filter;
+    renderAssign();
+  });
+  document.getElementById("managerSearch")?.addEventListener("input", event => {
+    state.managerSearch = event.target.value;
+    renderAssign();
+  });
+  document.querySelectorAll("[data-customer]").forEach(row => {
+    row.addEventListener("dragstart", event => event.dataTransfer.setData("text/customer-id", row.dataset.customer));
+  });
+  document.querySelectorAll("[data-seat]").forEach(seat => {
+    seat.addEventListener("dragover", event => event.preventDefault());
+    seat.addEventListener("drop", async event => {
+      event.preventDefault();
+      const customerId = event.dataTransfer.getData("text/customer-id");
+      if (!customerId) return;
+      try {
+        const data = await api("/api/assignments", { method: "POST", body: JSON.stringify({ customerId, seatCode: seat.dataset.seat }) });
+        state.customers = data.customers;
+        toast("已自动保存");
+        renderAssign();
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+    seat.addEventListener("dblclick", async () => {
+      const customer = assignedBySeat.get(seat.dataset.seat);
+      if (!customer || !confirm(`移除 ${customer.name} 的座位吗？`)) return;
+      const data = await api(`/api/assignments/${customer.id}`, { method: "DELETE" });
+      state.customers = data.customers;
+      renderAssign();
+    });
+  });
+  document.getElementById("zoomIn").onclick = () => { state.zoom = Math.min(1.8, state.zoom + .1); renderAssign(); };
+  document.getElementById("zoomOut").onclick = () => { state.zoom = Math.max(.45, state.zoom - .1); renderAssign(); };
+  document.getElementById("resetView").onclick = () => { state.pan = { x: -360, y: -230 }; state.zoom = 1; renderAssign(); };
+  enablePan();
+}
+
+function enablePan() {
+  const canvas = document.getElementById("assignCanvas");
+  let dragging = false;
+  let start = null;
+  canvas.addEventListener("mousedown", event => {
+    if (event.target.closest(".floating-panel") || event.target.closest(".assign-toolbar") || event.target.closest("[data-seat]")) return;
+    dragging = true;
+    start = { x: event.clientX, y: event.clientY, pan: { ...state.pan } };
+  });
+  window.addEventListener("mousemove", event => {
+    if (!dragging) return;
+    state.pan = { x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y };
+    const map = document.getElementById("seatMap");
+    if (map) map.style.transform = `translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})`;
+  }, { once: false });
+  window.addEventListener("mouseup", () => dragging = false, { once: true });
+}
+
+function renderQr() {
+  const checkinUrl = `${location.origin}/checkin`;
+  shell(h`
+    <main class="page">
+      <section class="qr-area">
+        <div class="qr-box"><img src="/api/checkin/qr.svg" width="328" height="328" alt="签到二维码"></div>
+        <div class="panel">
+          <h2>生成签到二维码</h2>
+          <p class="muted">这是固定二维码。客户座位变化时，二维码不用重新生成，扫码页会读取最新数据库。</p>
+          <div class="field"><label>签到链接</label><input readonly value="${esc(checkinUrl)}"></div>
+          <button onclick="navigator.clipboard.writeText('${checkinUrl}').then(()=>alert('已复制'))">复制链接</button>
+          <a href="/api/checkin/qr.svg" target="_blank"><button>打开二维码 SVG</button></a>
+        </div>
+      </section>
+    </main>`);
+}
+
+init();
