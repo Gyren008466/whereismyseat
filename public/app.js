@@ -579,30 +579,33 @@ function enablePan() {
   let panning = false;
   let panTimer = null;
   let start = null;
+  let pointer = null;
 
   function stopPan() {
     clearTimeout(panTimer);
     panTimer = null;
     panning = false;
     start = null;
+    pointer = null;
     canvas.classList.remove("is-panning");
   }
 
   const onMouseDown = event => {
     if (event.button !== 0) return;
     if (event.target.closest(".floating-panel") || event.target.closest(".assign-toolbar")) return;
-    start = { x: event.clientX, y: event.clientY, pan: { ...state.pan } };
+    pointer = { x: event.clientX, y: event.clientY };
+    start = null;
     clearTimeout(panTimer);
     panTimer = setTimeout(() => {
+      start = { x: pointer.x, y: pointer.y, pan: { ...state.pan } };
       panning = true;
       canvas.classList.add("is-panning");
     }, longPressMs);
   };
   const onMouseMove = event => {
-    if (!start) return;
-    if (!panning) {
-      const moved = Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y);
-      if (moved > 8) clearTimeout(panTimer);
+    if (!pointer && !start) return;
+    if (!panning || !start) {
+      pointer = { x: event.clientX, y: event.clientY };
       return;
     }
     state.pan = { x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y };
