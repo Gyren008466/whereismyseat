@@ -60,6 +60,7 @@ button.secondary {
 .candidate {
   width: 100%;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-top: 10px;
@@ -67,6 +68,22 @@ button.secondary {
   border: 1px solid #dbe3ef;
   border-radius: 9px;
   background: #fff;
+  color: #172033;
+  text-align: left;
+  cursor: pointer;
+}
+
+.candidate span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.candidate span:last-child {
+  flex: 0 0 auto;
+  color: #66758a;
+  font-size: 14px;
 }
 
 .seat-card {
