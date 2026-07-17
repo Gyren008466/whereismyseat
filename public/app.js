@@ -6,6 +6,7 @@ const defaultColors = {
   A: "#ef4444", B: "#22c55e", C: "#2563eb", D: "#d97706", E: "#db2777",
   F: "#0891b2", G: "#7c3aed", H: "#65a30d", I: "#475569", J: "#e11d48"
 };
+const UNASSIGNED_VIEW = "__unassigned__";
 
 const state = {
   user: null,
@@ -498,36 +499,47 @@ function renderAssign() {
   const managers = [...new Set(state.customers.map(c => c.manager))];
   const cells = new Map(state.layout.cells.map(c => [cellKey(c.row, c.col), c]));
   const assignedBySeat = new Map(state.customers.filter(c => c.seatCode).map(c => [c.seatCode, c]));
-  const selectedCustomers = state.customers.filter(c => c.manager === state.selectedManager);
+  const chairCells = state.layout.cells.filter(c => c.type === "chair");
+  const totalCustomers = state.customers.length;
+  const assignedCount = state.customers.filter(c => c.seatCode).length;
+  const unassignedCustomers = state.customers.filter(c => !c.seatCode);
+  const emptySeatCount = chairCells.filter(c => !assignedBySeat.has(c.seatCode)).length;
+  const isUnassignedView = state.selectedManager === UNASSIGNED_VIEW;
+  const selectedCustomers = isUnassignedView ? unassignedCustomers : state.customers.filter(c => c.manager === state.selectedManager);
   const panelCustomers = selectedCustomers.filter(c => {
-    if (state.managerFilter === "assigned" && !c.seatCode) return false;
-    if (state.managerFilter === "unassigned" && c.seatCode) return false;
+    if (!isUnassignedView && state.managerFilter === "assigned" && !c.seatCode) return false;
+    if (!isUnassignedView && state.managerFilter === "unassigned" && c.seatCode) return false;
     if (state.managerSearch && !c.name.includes(state.managerSearch)) return false;
     return true;
   });
+  const panelTitle = isUnassignedView ? `未排座 · ${unassignedCustomers.length}人` : `${esc(state.selectedManager)} · ${selectedCustomers.length}人`;
   shell(h`
     <section class="workspace assign">
       <aside class="manager-rail">
         ${managers.map(manager => `<button class="manager-pill ${manager === state.selectedManager ? "active" : ""}" title="${esc(manager)}" data-manager="${esc(manager)}">${esc(manager[0] || "?")}</button>`).join("")}
+        <div class="manager-rail-spacer"></div>
+        <button class="manager-pill unassigned-pill ${isUnassignedView ? "active" : ""}" title="未排座客户" data-manager="${UNASSIGNED_VIEW}">未</button>
       </aside>
       <main class="assign-canvas" id="assignCanvas">
         <div class="assign-toolbar">
           <button id="zoomOut">-</button><button id="zoomIn">+</button><button id="resetView">居中</button><span class="status">已保存</span>
         </div>
         ${state.selectedManager ? h`<div class="floating-panel">
-          <h2>${esc(state.selectedManager)} · ${selectedCustomers.length}人</h2>
+          <h2>${panelTitle}</h2>
+          <div class="panel-stats"><span>空座 ${emptySeatCount} 个</span><span>未排 ${unassignedCustomers.length} 人</span></div>
           <input id="managerSearch" placeholder="搜索客户" value="${esc(state.managerSearch)}">
-          <div class="mode-row" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
+          ${isUnassignedView ? "" : `<div class="mode-row" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
             <button data-filter="all" class="${state.managerFilter === "all" ? "active" : ""}">全部</button>
             <button data-filter="unassigned" class="${state.managerFilter === "unassigned" ? "active" : ""}">未排</button>
             <button data-filter="assigned" class="${state.managerFilter === "assigned" ? "active" : ""}">已排</button>
-          </div>
+          </div>`}
           ${panelCustomers.map(c => h`<div class="customer-row ${c.seatCode ? "done" : ""}" draggable="true" data-customer="${c.id}">
             <span>${esc(c.name)}</span><span class="status ${c.seatCode ? "done" : ""}">${c.seatCode ? "已排座" : "未排座"}</span>
           </div>`).join("")}
         </div>` : ""}
         <div class="seat-map" id="seatMap" style="transform:translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})">
           <div class="fixed-led">LED</div>
+          <div class="seat-summary">客户 ${totalCustomers} 人 · 已排座 ${assignedCount} 人 · 未排座 ${unassignedCustomers.length} 人 · 空座 ${emptySeatCount} 个</div>
           <div class="seat-grid" style="grid-template-columns:repeat(${state.layout.cols},58px);grid-template-rows:repeat(${state.layout.rows},40px)">
             ${Array.from({ length: state.layout.rows * state.layout.cols }, (_, index) => {
               const row = Math.floor(index / state.layout.cols) + 1;
@@ -538,8 +550,9 @@ function renderAssign() {
               const customer = assignedBySeat.get(cell.seatCode);
               const color = cell.color || state.colors[cell.letter] || "#2563eb";
               const hit = customer && customer.manager === state.selectedManager;
-              const dim = customer && state.selectedManager && customer.manager !== state.selectedManager;
-              return `<div class="assign-seat ${customer ? "occupied" : ""} ${hit ? "manager-hit" : ""} ${dim ? "dimmed" : ""}"
+              const emptyHit = isUnassignedView && !customer;
+              const dim = state.selectedManager && ((customer && !hit) || (isUnassignedView && customer));
+              return `<div class="assign-seat ${customer ? "occupied" : ""} ${hit ? "manager-hit" : ""} ${emptyHit ? "empty-hit" : ""} ${dim ? "dimmed" : ""}"
                 style="color:${customer ? "#111827" : color};border-color:${color}"
                 data-seat-code="${cell.seatCode}"
                 data-seat="${cell.seatCode}">
@@ -554,7 +567,9 @@ function renderAssign() {
     </section>`);
 
   document.querySelectorAll("[data-manager]").forEach(button => button.onclick = () => {
-    state.selectedManager = state.selectedManager === button.dataset.manager ? null : button.dataset.manager;
+    const nextManager = state.selectedManager === button.dataset.manager ? null : button.dataset.manager;
+    state.selectedManager = nextManager;
+    if (nextManager === UNASSIGNED_VIEW) state.managerFilter = "all";
     state.managerSearch = "";
     renderAssign();
   });
