@@ -109,7 +109,7 @@ function renderDetail() {
         <div><span>客户姓名</span><b>${esc(selected.name)}</b></div>
         <div><span>客户经理</span><b>${esc(selected.manager)}</b></div>
       </div>
-      ${selected.checkedInAt ? `<div class="notice ok">你已完成签到。</div>` : `<button id="confirm">确认签到</button>`}
+      ${selected.checkedInAt ? `<div class="notice ok">您已完成签到，请向现场工作人员出示此页面。</div>` : `<button id="confirm">确认签到</button>`}
       <button class="secondary" id="back">重新查询</button>
     </section>`;
   document.getElementById("back").onclick = () => renderSearch();
