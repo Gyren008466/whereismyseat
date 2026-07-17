@@ -73,6 +73,10 @@ button.secondary {
   cursor: pointer;
 }
 
+.candidate span {
+  color: #172033;
+}
+
 .candidate span:first-child {
   min-width: 0;
   overflow: hidden;
