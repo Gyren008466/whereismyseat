@@ -40,7 +40,12 @@ async function api(url, options = {}) {
   });
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json") ? await response.json() : await response.text();
-  if (!response.ok) throw new Error(data.error || data || "请求失败");
+  if (!response.ok) {
+    const error = new Error(data.error || data || "请求失败");
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
   return data;
 }
 
@@ -85,15 +90,31 @@ function renderLogin() {
   document.getElementById("loginForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const credentials = Object.fromEntries(form);
+    const login = force => api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ ...credentials, force })
+    });
     try {
-      const data = await api("/api/login", {
-        method: "POST",
-        body: JSON.stringify(Object.fromEntries(form))
-      });
+      const data = await login(false);
       state.user = data.user;
       await loadStatus();
       render();
     } catch (error) {
+      if (error.status === 409 && error.data?.takeoverAvailable) {
+        const takeover = confirm("账号可能未正常退出，是否强制接管？\n\n确认后，另一端正在使用的同账号会被踢下线。");
+        if (!takeover) return;
+        try {
+          const data = await login(true);
+          state.user = data.user;
+          await loadStatus();
+          render();
+          toast("已强制接管账号");
+        } catch (takeoverError) {
+          toast(takeoverError.message);
+        }
+        return;
+      }
       toast(error.message);
     }
   });

@@ -100,8 +100,11 @@ async function routeApi(req, res, url) {
         return;
       }
       const active = store.getActiveSession(user.id, SESSION_TTL_MS);
-      if (active) {
-        json(res, 409, { error: "目前账号管理员正在使用，请联系管理员" });
+      if (active && !body.force) {
+        json(res, 409, {
+          error: "目前账号管理员正在使用，请联系管理员",
+          takeoverAvailable: true
+        });
         return;
       }
       const sessionToken = token();
