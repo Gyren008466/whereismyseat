@@ -35,7 +35,7 @@ function renderSearch(message = "") {
     }
     await search({ phoneTail: tail });
   };
-  document.getElementById("showName").onclick = renderNameSearch;
+  document.getElementById("showName").onclick = () => renderNameSearch();
 }
 
 function renderNameSearch(message = "") {
