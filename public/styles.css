@@ -379,6 +379,13 @@ th {
   position: relative;
   overflow: hidden;
   background: var(--dark);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.assign-canvas.is-panning {
+  cursor: grabbing;
 }
 
 .assign-toolbar {
@@ -388,6 +395,7 @@ th {
   z-index: 5;
   display: flex;
   gap: 8px;
+  cursor: default;
 }
 
 .floating-panel {
@@ -403,6 +411,7 @@ th {
   background: rgba(255,255,255,.96);
   box-shadow: 0 18px 42px rgba(15,23,42,.22);
   padding: 12px;
+  cursor: default;
 }
 
 .customer-row {

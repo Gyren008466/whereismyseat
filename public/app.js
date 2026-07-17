@@ -542,21 +542,53 @@ function renderAssign() {
 }
 
 function enablePan() {
+  if (state.panCleanup) state.panCleanup();
   const canvas = document.getElementById("assignCanvas");
-  let dragging = false;
+  const longPressMs = 220;
+  let panning = false;
+  let panTimer = null;
   let start = null;
-  canvas.addEventListener("mousedown", event => {
-    if (event.target.closest(".floating-panel") || event.target.closest(".assign-toolbar") || event.target.closest("[data-seat]")) return;
-    dragging = true;
+
+  function stopPan() {
+    clearTimeout(panTimer);
+    panTimer = null;
+    panning = false;
+    start = null;
+    canvas.classList.remove("is-panning");
+  }
+
+  const onMouseDown = event => {
+    if (event.button !== 0) return;
+    if (event.target.closest(".floating-panel") || event.target.closest(".assign-toolbar")) return;
     start = { x: event.clientX, y: event.clientY, pan: { ...state.pan } };
-  });
-  window.addEventListener("mousemove", event => {
-    if (!dragging) return;
+    clearTimeout(panTimer);
+    panTimer = setTimeout(() => {
+      panning = true;
+      canvas.classList.add("is-panning");
+    }, longPressMs);
+  };
+  const onMouseMove = event => {
+    if (!start) return;
+    if (!panning) {
+      const moved = Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y);
+      if (moved > 8) clearTimeout(panTimer);
+      return;
+    }
     state.pan = { x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y };
     const map = document.getElementById("seatMap");
     if (map) map.style.transform = `translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})`;
-  }, { once: false });
-  window.addEventListener("mouseup", () => dragging = false, { once: true });
+    event.preventDefault();
+  };
+  canvas.addEventListener("mousedown", onMouseDown);
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("mouseup", stopPan);
+  window.addEventListener("mouseleave", stopPan);
+  state.panCleanup = () => {
+    canvas.removeEventListener("mousedown", onMouseDown);
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("mouseup", stopPan);
+    window.removeEventListener("mouseleave", stopPan);
+  };
 }
 
 function renderQr() {

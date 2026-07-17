@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>座位号与姓名样式方案</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      background: #f4f7fb;
+      color: #172033;
+    }
+    header {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid #dbe3ef;
+      background: #fff;
+    }
+    header strong { font-size: 18px; }
+    main { padding: 18px; }
+    .intro {
+      max-width: 1120px;
+      margin: 0 auto 16px;
+      color: #66758a;
+      line-height: 1.6;
+    }
+    .options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .card {
+      border: 1px solid #dbe3ef;
+      border-radius: 10px;
+      background: #fff;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(15,23,42,.07);
+    }
+    .card h2 {
+      margin: 0;
+      padding: 14px 16px 4px;
+      font-size: 18px;
+    }
+    .card p {
+      margin: 0;
+      padding: 0 16px 12px;
+      color: #66758a;
+      line-height: 1.55;
+      font-size: 13px;
+    }
+    .stage {
+      padding: 22px;
+      background: #2f3136;
+      min-height: 265px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(6, 78px);
+      grid-auto-rows: 48px;
+      gap: 10px;
+      justify-content: center;
+      align-content: center;
+    }
+    .seat {
+      position: relative;
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid var(--seat-color);
+      color: #111827;
+      font-weight: 800;
+      overflow: hidden;
+      box-shadow: 0 1px 0 rgba(255,255,255,.7) inset;
+    }
+    .empty {
+      color: var(--seat-color);
+      font-size: 13px;
+    }
+    .name {
+      max-width: 100%;
+      padding: 0 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 14px;
+      z-index: 1;
+    }
+
+    /* Option A */
+    .a .assigned .badge {
+      position: absolute;
+      left: 4px;
+      top: 4px;
+      min-width: 25px;
+      height: 16px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--seat-color);
+      color: #fff;
+      font-size: 10px;
+      line-height: 16px;
+      text-align: center;
+      font-weight: 900;
+    }
+    .a .assigned .name {
+      padding-top: 9px;
+    }
+
+    /* Option B */
+    .b .assigned {
+      grid-template-rows: 16px 1fr;
+    }
+    .b .assigned .badge {
+      width: 100%;
+      height: 16px;
+      display: grid;
+      place-items: center;
+      background: var(--seat-color);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .b .assigned .name {
+      align-self: center;
+      padding-bottom: 1px;
+    }
+
+    /* Option C */
+    .c .assigned::before {
+      content: attr(data-seat);
+      position: absolute;
+      right: 4px;
+      bottom: -2px;
+      color: var(--seat-color);
+      opacity: .18;
+      font-size: 25px;
+      font-weight: 900;
+      letter-spacing: -1px;
+    }
+    .c .assigned .badge {
+      position: absolute;
+      left: 5px;
+      top: 5px;
+      color: var(--seat-color);
+      font-size: 10px;
+      font-weight: 900;
+    }
+
+    /* Option D */
+    .d .assigned {
+      grid-template-columns: 17px 1fr;
+    }
+    .d .assigned .badge {
+      width: 17px;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      background: color-mix(in srgb, var(--seat-color) 92%, #fff);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+      writing-mode: vertical-rl;
+      letter-spacing: 0;
+    }
+    .d .assigned .name {
+      padding: 0 4px;
+      justify-self: stretch;
+      text-align: center;
+    }
+
+    .recommend {
+      margin: 16px auto 0;
+      max-width: 1280px;
+      padding: 14px 16px;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      background: #eff6ff;
+      color: #1e3a5f;
+      line-height: 1.65;
+    }
+    @media (max-width: 980px) {
+      .options { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>已排座椅子：座位号 + 姓名样式参考</strong>
+    <span>目标：保留 A1/A2 角标，同时不让画布变得密密麻麻</span>
+  </header>
+  <main>
+    <div class="intro">
+      下面四种方案都保留原始座位号。白色空位仍显示 A9、A10 这类座位号；已排座位显示客户姓名，同时把座位号压成角标、色条或水印。
+    </div>
+    <section class="options">
+      <article class="card">
+        <h2>方案 A：左上角小胶囊角标</h2>
+        <p>座位号像标签一样放左上角，姓名居中。信息完整，视觉干扰最小。</p>
+        <div class="stage"><div class="grid a">
+          <div class="seat assigned" style="--seat-color:#ef4444"><span class="badge">A1</span><span class="name">任梓萱</span></div>
+          <div class="seat assigned" style="--seat-color:#ef4444"><span class="badge">A2</span><span class="name">曹景阳</span></div>
+          <div class="seat assigned" style="--seat-color:#ef4444"><span class="badge">A3</span><span class="name">曾雨萱</span></div>
+          <div class="seat assigned" style="--seat-color:#ef4444"><span class="badge">A4</span><span class="name">梁浩铭</span></div>
+          <div class="seat empty" style="--seat-color:#ef4444">A5</div>
+          <div class="seat empty" style="--seat-color:#ef4444">A6</div>
+          <div class="seat assigned" style="--seat-color:#ef4444"><span class="badge">A7</span><span class="name">苏承泽</span></div>
+          <div class="seat assigned" style="--seat-color:#ef4444"><span class="badge">A8</span><span class="name">董诗琪</span></div>
+          <div class="seat empty" style="--seat-color:#ef4444">A9</div>
+          <div class="seat empty" style="--seat-color:#ef4444">A10</div>
+          <div class="seat empty" style="--seat-color:#ef4444">A11</div>
+          <div class="seat empty" style="--seat-color:#ef4444">A12</div>
+        </div></div>
+      </article>
+
+      <article class="card">
+        <h2>方案 B：顶部细色带</h2>
+        <p>座位号占顶部一条小色带，姓名在下面。结构清楚，但连续很多座位时色带会更显眼。</p>
+        <div class="stage"><div class="grid b">
+          <div class="seat assigned" style="--seat-color:#22c55e"><span class="badge">B1</span><span class="name">任梓萱</span></div>
+          <div class="seat assigned" style="--seat-color:#22c55e"><span class="badge">B2</span><span class="name">曹景阳</span></div>
+          <div class="seat assigned" style="--seat-color:#22c55e"><span class="badge">B3</span><span class="name">曾雨萱</span></div>
+          <div class="seat assigned" style="--seat-color:#22c55e"><span class="badge">B4</span><span class="name">梁浩铭</span></div>
+          <div class="seat empty" style="--seat-color:#22c55e">B5</div>
+          <div class="seat empty" style="--seat-color:#22c55e">B6</div>
+          <div class="seat assigned" style="--seat-color:#22c55e"><span class="badge">B7</span><span class="name">苏承泽</span></div>
+          <div class="seat assigned" style="--seat-color:#22c55e"><span class="badge">B8</span><span class="name">董诗琪</span></div>
+          <div class="seat empty" style="--seat-color:#22c55e">B9</div>
+          <div class="seat empty" style="--seat-color:#22c55e">B10</div>
+          <div class="seat empty" style="--seat-color:#22c55e">B11</div>
+          <div class="seat empty" style="--seat-color:#22c55e">B12</div>
+        </div></div>
+      </article>
+
+      <article class="card">
+        <h2>方案 C：淡水印 + 极小角标</h2>
+        <p>座位号变成淡淡的背景水印，姓名最突出。最好看，但座位号远看不如 A 清楚。</p>
+        <div class="stage"><div class="grid c">
+          <div class="seat assigned" data-seat="C1" style="--seat-color:#2563eb"><span class="badge">C1</span><span class="name">任梓萱</span></div>
+          <div class="seat assigned" data-seat="C2" style="--seat-color:#2563eb"><span class="badge">C2</span><span class="name">曹景阳</span></div>
+          <div class="seat assigned" data-seat="C3" style="--seat-color:#2563eb"><span class="badge">C3</span><span class="name">曾雨萱</span></div>
+          <div class="seat assigned" data-seat="C4" style="--seat-color:#2563eb"><span class="badge">C4</span><span class="name">梁浩铭</span></div>
+          <div class="seat empty" style="--seat-color:#2563eb">C5</div>
+          <div class="seat empty" style="--seat-color:#2563eb">C6</div>
+          <div class="seat assigned" data-seat="C7" style="--seat-color:#2563eb"><span class="badge">C7</span><span class="name">苏承泽</span></div>
+          <div class="seat assigned" data-seat="C8" style="--seat-color:#2563eb"><span class="badge">C8</span><span class="name">董诗琪</span></div>
+          <div class="seat empty" style="--seat-color:#2563eb">C9</div>
+          <div class="seat empty" style="--seat-color:#2563eb">C10</div>
+          <div class="seat empty" style="--seat-color:#2563eb">C11</div>
+          <div class="seat empty" style="--seat-color:#2563eb">C12</div>
+        </div></div>
+      </article>
+
+      <article class="card">
+        <h2>方案 D：左侧竖色条</h2>
+        <p>座位号压缩到左侧色条，整齐且醒目。缺点是 A10 之后数字较挤。</p>
+        <div class="stage"><div class="grid d">
+          <div class="seat assigned" style="--seat-color:#d97706"><span class="badge">D1</span><span class="name">任梓萱</span></div>
+          <div class="seat assigned" style="--seat-color:#d97706"><span class="badge">D2</span><span class="name">曹景阳</span></div>
+          <div class="seat assigned" style="--seat-color:#d97706"><span class="badge">D3</span><span class="name">曾雨萱</span></div>
+          <div class="seat assigned" style="--seat-color:#d97706"><span class="badge">D4</span><span class="name">梁浩铭</span></div>
+          <div class="seat empty" style="--seat-color:#d97706">D5</div>
+          <div class="seat empty" style="--seat-color:#d97706">D6</div>
+          <div class="seat assigned" style="--seat-color:#d97706"><span class="badge">D7</span><span class="name">苏承泽</span></div>
+          <div class="seat assigned" style="--seat-color:#d97706"><span class="badge">D8</span><span class="name">董诗琪</span></div>
+          <div class="seat empty" style="--seat-color:#d97706">D9</div>
+          <div class="seat empty" style="--seat-color:#d97706">D10</div>
+          <div class="seat empty" style="--seat-color:#d97706">D11</div>
+          <div class="seat empty" style="--seat-color:#d97706">D12</div>
+        </div></div>
+      </article>
+    </section>
+    <div class="recommend">
+      我的推荐是方案 A：左上角小胶囊角标。它保留 A1/A2 的识别能力，同时姓名仍然是主信息；和你现在的画布密度最兼容，也不需要把座位格继续放大太多。
+    </div>
+  </main>
+</body>
+</html>
