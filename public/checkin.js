@@ -20,7 +20,7 @@ async function api(url, options = {}) {
 function renderSearch(message = "") {
   app.innerHTML = `
     <section class="card">
-      <h1>活动签到</h1>
+      <h1>现场签到·光启汇南京站</h1>
       <p>请输入报名手机尾号后4位</p>
       <input id="phoneTail" inputmode="numeric" maxlength="4" placeholder="例如 1234">
       <button id="searchPhone">查询座位</button>
