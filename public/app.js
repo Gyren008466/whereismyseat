@@ -80,7 +80,7 @@ function renderLogin() {
   app.innerHTML = h`
     <main class="login-page">
       <form class="login-card" id="loginForm">
-        <h1>活动座位后台</h1>
+        <h1>光启汇座席管理平台</h1>
         <p>请输入管理员账号密码。</p>
         <div class="field"><label>账号</label><input name="username" autocomplete="username" required></div>
         <div class="field"><label>密码</label><input name="password" type="password" autocomplete="current-password" required></div>
@@ -125,7 +125,7 @@ function shell(content) {
   app.innerHTML = h`
     <div class="app-shell">
       <header class="topbar">
-        <div class="brand"><span>活动座位后台</span></div>
+        <div class="brand"><span>光启汇座席管理平台</span></div>
         <div class="top-actions">
           <span class="muted">${esc(state.user.username)} · ${state.user.role === "super_admin" ? "最高权限" : "管理员"}</span>
           <button id="homeBtn">首页</button>
