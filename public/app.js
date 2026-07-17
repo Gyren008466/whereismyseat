@@ -206,6 +206,37 @@ function nextSeatNumber(letter) {
 
 function renderChairEditor() {
   const cells = new Map(state.layout.cells.map(cell => [cellKey(cell.row, cell.col), cell]));
+  const letterPanel = h`
+    <h2>座位字母</h2>
+    <div class="letters">
+      ${letters.map(letter => {
+        const count = state.layout.cells.filter(c => c.type === "chair" && c.letter === letter).length;
+        return h`<button class="letter-card ${state.activeLetter === letter ? "active" : ""}" data-letter="${letter}">
+          <b style="color:${state.colors[letter]}">${letter}</b>
+          <span>${count}/30</span>
+          <input class="color-input" type="color" value="${state.colors[letter]}" data-color="${letter}">
+        </button>`;
+      }).join("")}
+    </div>
+    <div class="notice">选中字母后，点哪个空格，哪个空格就生成下一个编号。每个字母最多 30 个椅子。</div>`;
+  const aislePanel = h`
+    <h2>过道刷</h2>
+    <div class="brush-guide aisle-guide">
+      <div class="guide-icon">道</div>
+      <h3>点击格子生成过道</h3>
+      <p>适合画横向、竖向过道，也可以连续点击多个格子形成一整条通道。</p>
+      <div class="aisle-preview"><span>道</span><span>道</span><span>道</span><span>道</span></div>
+    </div>
+    <div class="notice">过道只是视觉分隔，不会成为可排客户的座位。</div>`;
+  const erasePanel = h`
+    <h2>橡皮擦</h2>
+    <div class="brush-guide erase-guide">
+      <div class="guide-icon">清</div>
+      <h3>点击格子清除内容</h3>
+      <p>可以把座位或过道恢复为空白格，用来修正画错的位置。</p>
+      <div class="eraser-preview"><span>A8</span><b></b><span>空白</span></div>
+    </div>
+    <div class="notice">清除后需要点击“保存布局并返回首页”，排座位页面才会使用最新布局。</div>`;
   shell(h`
     <section class="workspace">
       <aside class="side">
@@ -215,18 +246,9 @@ function renderChairEditor() {
           <button class="${state.chairBrush === "aisle" ? "active" : ""}" data-brush="aisle">过道刷</button>
           <button class="${state.chairBrush === "erase" ? "active" : ""}" data-brush="erase">橡皮擦</button>
         </div>
-        <h2>座位字母</h2>
-        <div class="letters">
-          ${letters.map(letter => {
-            const count = state.layout.cells.filter(c => c.type === "chair" && c.letter === letter).length;
-            return h`<button class="letter-card ${state.activeLetter === letter ? "active" : ""}" data-letter="${letter}">
-              <b style="color:${state.colors[letter]}">${letter}</b>
-              <span>${count}/30</span>
-              <input class="color-input" type="color" value="${state.colors[letter]}" data-color="${letter}">
-            </button>`;
-          }).join("")}
-        </div>
-        <div class="notice">选中字母后，点哪个空格，哪个空格就生成下一个编号。每个字母最多 30 个椅子。</div>
+        ${state.chairBrush === "chair" ? letterPanel : ""}
+        ${state.chairBrush === "aisle" ? aislePanel : ""}
+        ${state.chairBrush === "erase" ? erasePanel : ""}
       </aside>
       <main class="chair-canvas-shell">
         <div class="chair-stage">
