@@ -718,16 +718,22 @@ async function openQr() {
 function renderQr() {
   const checkinUrl = state.checkinUrl || `${location.origin}/checkin`;
   const qrSrc = `/api/checkin/qr.svg?target=${encodeURIComponent(checkinUrl)}`;
+  const isLocalhostUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(checkinUrl);
+  const lanUrls = state.checkinLinkInfo?.lanUrls || (state.checkinLinkInfo?.lanUrl ? [state.checkinLinkInfo.lanUrl] : []);
   shell(h`
     <main class="page">
       <section class="qr-area">
-        <div class="qr-box"><img src="${qrSrc}" width="328" height="328" alt="签到二维码"></div>
+        <div class="qr-box"><img src="${qrSrc}" width="360" height="360" alt="签到二维码"></div>
         <div class="panel">
           <h2>生成签到二维码</h2>
           <p class="muted">这是固定二维码。客户座位变化时，二维码不用重新生成，扫码页会读取最新数据库。</p>
           <div class="notice">手机扫码测试时，手机和电脑需要连接同一个 Wi-Fi。不要使用 localhost，手机访问 localhost 会指向手机自己。</div>
+          ${isLocalhostUrl ? `<div class="notice danger-notice">当前二维码是 localhost 链接，微信在手机上无法打开。请换成局域网 IP 链接，格式如：http://电脑IP:3000/checkin。</div>` : ""}
           <div class="field"><label>签到链接</label><input id="checkinUrlInput" value="${esc(checkinUrl)}"></div>
-          ${state.checkinLinkInfo?.lanUrl ? `<p class="muted">推荐局域网链接：${esc(state.checkinLinkInfo.lanUrl)}</p>` : ""}
+          ${lanUrls.length ? `<div class="qr-candidates">
+            <span>可用于手机扫码的链接：</span>
+            ${lanUrls.map(url => `<button class="secondary" data-qr-url="${esc(url)}">${esc(url)}</button>`).join("")}
+          </div>` : `<p class="muted">没有自动识别到电脑局域网 IP。请在 Windows 网络设置里查看 IPv4 地址，手动填入 http://电脑IP:3000/checkin 后刷新二维码。</p>`}
           <button id="refreshQr">按当前链接刷新二维码</button>
           <button id="copyCheckinUrl">复制链接</button>
           <a href="${qrSrc}" target="_blank"><button>打开二维码 SVG</button></a>
@@ -738,6 +744,10 @@ function renderQr() {
     state.checkinUrl = document.getElementById("checkinUrlInput").value.trim();
     renderQr();
   };
+  document.querySelectorAll("[data-qr-url]").forEach(button => button.onclick = () => {
+    state.checkinUrl = button.dataset.qrUrl;
+    renderQr();
+  });
   document.getElementById("copyCheckinUrl").onclick = () => {
     navigator.clipboard.writeText(document.getElementById("checkinUrlInput").value.trim()).then(() => toast("已复制"));
   };

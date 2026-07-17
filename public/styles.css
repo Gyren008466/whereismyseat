@@ -428,6 +428,12 @@ input, select {
   margin: 12px 0;
 }
 
+.danger-notice {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -701,10 +707,27 @@ th {
 .qr-box {
   display: grid;
   place-items: center;
-  min-height: 360px;
+  min-height: 400px;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+
+.qr-candidates {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.qr-candidates span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.qr-candidates button {
+  justify-content: flex-start;
+  text-align: left;
+  word-break: break-all;
 }
 
 .toast {

@@ -68,16 +68,17 @@ function publicBaseUrl(req) {
   return `${proto}://${req.headers.host}`;
 }
 
-function localLanBaseUrl() {
+function localLanBaseUrls() {
   const networks = os.networkInterfaces();
+  const urls = [];
   for (const entries of Object.values(networks)) {
     for (const entry of entries || []) {
       if (entry.family === "IPv4" && !entry.internal && /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(entry.address)) {
-        return `http://${entry.address}:${PORT}`;
+        urls.push(`http://${entry.address}:${PORT}`);
       }
     }
   }
-  return null;
+  return [...new Set(urls)];
 }
 
 function checkinTarget(req, url) {
@@ -296,10 +297,11 @@ async function routeApi(req, res, url) {
       const user = requireUser(req, res);
       if (!user) return;
       const publicUrl = `${publicBaseUrl(req)}/checkin`;
-      const lanBase = localLanBaseUrl();
+      const lanBases = localLanBaseUrls();
       json(res, 200, {
         publicUrl,
-        lanUrl: lanBase ? `${lanBase}/checkin` : null
+        lanUrl: lanBases[0] ? `${lanBases[0]}/checkin` : null,
+        lanUrls: lanBases.map(base => `${base}/checkin`)
       });
       return;
     }
