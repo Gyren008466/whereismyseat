@@ -65,6 +65,7 @@ function migrate() {
       manager TEXT NOT NULL,
       active INTEGER NOT NULL DEFAULT 1,
       source TEXT NOT NULL DEFAULT 'manual',
+      sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -86,6 +87,14 @@ function migrate() {
       FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
     );
   `);
+
+  const customerColumns = db.prepare("PRAGMA table_info(customers)").all().map(column => column.name);
+  if (!customerColumns.includes("sort_order")) {
+    db.exec("ALTER TABLE customers ADD COLUMN sort_order INTEGER");
+    db.exec("UPDATE customers SET sort_order = id WHERE sort_order IS NULL");
+  }
+  db.exec("UPDATE customers SET sort_order = id WHERE sort_order IS NULL OR sort_order = 0");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_customers_sort_order ON customers(sort_order)");
 
   const insertUser = db.prepare(`
     INSERT INTO users (username, password_hash, role, created_at)
@@ -234,7 +243,7 @@ function listCustomers() {
     LEFT JOIN seat_assignments ON seat_assignments.customer_id = customers.id
     LEFT JOIN checkins ON checkins.customer_id = customers.id
     WHERE customers.active = 1
-    ORDER BY customers.manager, customers.name, customers.id
+    ORDER BY customers.sort_order, customers.id
   `).all();
 }
 
@@ -276,19 +285,20 @@ function replaceCustomers(incoming) {
     const keepIds = [];
     const now = nowIso();
     const insert = db.prepare(`
-      INSERT INTO customers (name, phone_tail, manager, active, source, created_at, updated_at)
-      VALUES (?, ?, ?, 1, 'import', ?, ?)
+      INSERT INTO customers (name, phone_tail, manager, active, source, sort_order, created_at, updated_at)
+      VALUES (?, ?, ?, 1, 'import', ?, ?, ?)
     `);
-    for (const customer of normalized) {
+    normalized.forEach((customer, index) => {
+      const sortOrder = index + 1;
       const old = oldByIdentity.get(identity(customer));
       if (old) {
         keepIds.push(old.id);
-        db.prepare("UPDATE customers SET active = 1, updated_at = ? WHERE id = ?").run(now, old.id);
+        db.prepare("UPDATE customers SET active = 1, source = 'import', sort_order = ?, updated_at = ? WHERE id = ?").run(sortOrder, now, old.id);
       } else {
-        const result = insert.run(customer.name, customer.phoneTail, customer.manager, now, now);
+        const result = insert.run(customer.name, customer.phoneTail, customer.manager, sortOrder, now, now);
         keepIds.push(Number(result.lastInsertRowid));
       }
-    }
+    });
     if (keepIds.length) {
       const placeholders = keepIds.map(() => "?").join(",");
       db.prepare(`UPDATE customers SET active = 0, updated_at = ? WHERE active = 1 AND id NOT IN (${placeholders})`).run(now, ...keepIds);
@@ -304,10 +314,11 @@ function replaceCustomers(incoming) {
 function addCustomer(input) {
   const customer = normalizeCustomer(input);
   const now = nowIso();
+  const nextOrder = (db.prepare("SELECT COALESCE(MAX(sort_order), 0) + 1 AS nextOrder FROM customers WHERE active = 1").get().nextOrder);
   const result = db.prepare(`
-    INSERT INTO customers (name, phone_tail, manager, active, source, created_at, updated_at)
-    VALUES (?, ?, ?, 1, 'manual', ?, ?)
-  `).run(customer.name, customer.phoneTail, customer.manager, now, now);
+    INSERT INTO customers (name, phone_tail, manager, active, source, sort_order, created_at, updated_at)
+    VALUES (?, ?, ?, 1, 'manual', ?, ?, ?)
+  `).run(customer.name, customer.phoneTail, customer.manager, nextOrder, now, now);
   return Number(result.lastInsertRowid);
 }
 
@@ -369,7 +380,7 @@ function searchCheckin({ phoneTail, name }) {
       LEFT JOIN seat_assignments ON seat_assignments.customer_id = customers.id
       LEFT JOIN checkins ON checkins.customer_id = customers.id
       WHERE customers.active = 1 AND customers.phone_tail = ?
-      ORDER BY customers.name
+      ORDER BY customers.sort_order, customers.id
     `).all(phoneTail);
   } else {
     rows = db.prepare(`
@@ -379,7 +390,7 @@ function searchCheckin({ phoneTail, name }) {
       LEFT JOIN seat_assignments ON seat_assignments.customer_id = customers.id
       LEFT JOIN checkins ON checkins.customer_id = customers.id
       WHERE customers.active = 1 AND customers.name LIKE ?
-      ORDER BY customers.name
+      ORDER BY customers.sort_order, customers.id
       LIMIT 20
     `).all(`%${name}%`);
   }
