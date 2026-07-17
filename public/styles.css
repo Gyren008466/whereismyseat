@@ -457,12 +457,47 @@ th {
   font-weight: 800;
   font-size: 12px;
   position: relative;
+  overflow: hidden;
   transition: transform .16s ease, box-shadow .16s ease, opacity .16s ease;
 }
 
 .assign-seat.occupied {
   min-width: 74px;
   font-size: 15px;
+}
+
+.assign-seat.occupied::before {
+  content: attr(data-seat-code);
+  position: absolute;
+  right: 4px;
+  bottom: -3px;
+  color: currentColor;
+  opacity: .16;
+  font-size: 27px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -1px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.seat-code-mini {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 900;
+  z-index: 2;
+}
+
+.seat-name {
+  max-width: 100%;
+  padding: 7px 6px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 2;
 }
 
 .assign-seat.manager-hit {
@@ -478,6 +513,7 @@ th {
   border-radius: 5px;
   background: rgba(255,255,255,.26);
   pointer-events: none;
+  z-index: 1;
 }
 
 .assign-seat.dimmed {

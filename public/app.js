@@ -487,8 +487,11 @@ function renderAssign() {
               const dim = customer && state.selectedManager && customer.manager !== state.selectedManager;
               return `<div class="assign-seat ${customer ? "occupied" : ""} ${hit ? "manager-hit" : ""} ${dim ? "dimmed" : ""}"
                 style="color:${customer ? "#111827" : color};border-color:${color}"
+                data-seat-code="${cell.seatCode}"
                 data-seat="${cell.seatCode}">
-                ${esc(customer ? customer.name : cell.seatCode)}
+                ${customer
+                  ? `<span class="seat-code-mini" style="color:${color}">${esc(cell.seatCode)}</span><span class="seat-name">${esc(customer.name)}</span>`
+                  : esc(cell.seatCode)}
               </div>`;
             }).join("")}
           </div>
