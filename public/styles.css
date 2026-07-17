@@ -39,6 +39,13 @@ button.primary {
   color: #fff;
 }
 
+button.primary:disabled,
+button.primary.locked-entry {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+  color: #8a94a6;
+}
+
 button.danger {
   border-color: #fecaca;
   color: var(--danger);

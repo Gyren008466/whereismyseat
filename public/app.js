@@ -132,12 +132,13 @@ function render() {
 }
 
 function renderHome() {
+  const canEditChairs = state.user.role === "super_admin";
   shell(h`
     <main class="page">
       <section class="home-grid">
         <article class="module-card">
           <div><h2>摆椅子🔒</h2><p>设置 LED、A-J 椅子编号、过道和椅子颜色。</p></div>
-          <button class="primary" data-open="chairs">进入</button>
+          <button class="primary${canEditChairs ? "" : " locked-entry"}" data-open="chairs" ${canEditChairs ? "" : "disabled aria-disabled=\"true\" title=\"暂无权限\""}>进入</button>
         </article>
         <article class="module-card">
           <div><h2>导入客户名单</h2><p>下载模板、上传名单、比对变更、手动增删改，并查看签到状态。</p></div>
