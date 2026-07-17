@@ -1,5 +1,6 @@
 const http = require("node:http");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { URL } = require("node:url");
 const { PORT, ROOT_DIR, SESSION_TTL_MS } = require("./config");
@@ -65,6 +66,28 @@ function publicBaseUrl(req) {
   if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/$/, "");
   const proto = req.headers["x-forwarded-proto"] || "http";
   return `${proto}://${req.headers.host}`;
+}
+
+function localLanBaseUrl() {
+  const networks = os.networkInterfaces();
+  for (const entries of Object.values(networks)) {
+    for (const entry of entries || []) {
+      if (entry.family === "IPv4" && !entry.internal && /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(entry.address)) {
+        return `http://${entry.address}:${PORT}`;
+      }
+    }
+  }
+  return null;
+}
+
+function checkinTarget(req, url) {
+  const explicit = url.searchParams.get("target");
+  if (explicit) {
+    const parsed = new URL(explicit);
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("签到链接必须是 http 或 https");
+    return parsed.toString();
+  }
+  return `${publicBaseUrl(req)}/checkin`;
 }
 
 async function routeApi(req, res, url) {
@@ -261,8 +284,20 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/checkin/qr.svg") {
-      const svg = qrSvg(`${publicBaseUrl(req)}/checkin`);
+      const svg = qrSvg(checkinTarget(req, url));
       text(res, 200, svg, "image/svg+xml; charset=utf-8");
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/checkin/link-info") {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const publicUrl = `${publicBaseUrl(req)}/checkin`;
+      const lanBase = localLanBaseUrl();
+      json(res, 200, {
+        publicUrl,
+        lanUrl: lanBase ? `${lanBase}/checkin` : null
+      });
       return;
     }
 

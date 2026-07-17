@@ -17,6 +17,8 @@ const state = {
   colors: { ...defaultColors },
   importPreview: null,
   selectedManager: null,
+  checkinUrl: null,
+  checkinLinkInfo: null,
   managerFilter: "all",
   managerSearch: "",
   pan: { x: -360, y: -230 },
@@ -171,6 +173,10 @@ function renderHome() {
       }
       if (target === "import") await loadCustomers();
       if (target === "assign") await loadAssignmentData();
+      if (target === "qr") {
+        await openQr();
+        return;
+      }
       state.view = target;
       render();
     });
@@ -594,21 +600,40 @@ function enablePan() {
   };
 }
 
+async function openQr() {
+  const data = await api("/api/checkin/link-info");
+  state.checkinLinkInfo = data;
+  state.checkinUrl = data.lanUrl || data.publicUrl || `${location.origin}/checkin`;
+  state.view = "qr";
+  render();
+}
+
 function renderQr() {
-  const checkinUrl = `${location.origin}/checkin`;
+  const checkinUrl = state.checkinUrl || `${location.origin}/checkin`;
+  const qrSrc = `/api/checkin/qr.svg?target=${encodeURIComponent(checkinUrl)}`;
   shell(h`
     <main class="page">
       <section class="qr-area">
-        <div class="qr-box"><img src="/api/checkin/qr.svg" width="328" height="328" alt="签到二维码"></div>
+        <div class="qr-box"><img src="${qrSrc}" width="328" height="328" alt="签到二维码"></div>
         <div class="panel">
           <h2>生成签到二维码</h2>
           <p class="muted">这是固定二维码。客户座位变化时，二维码不用重新生成，扫码页会读取最新数据库。</p>
-          <div class="field"><label>签到链接</label><input readonly value="${esc(checkinUrl)}"></div>
-          <button onclick="navigator.clipboard.writeText('${checkinUrl}').then(()=>alert('已复制'))">复制链接</button>
-          <a href="/api/checkin/qr.svg" target="_blank"><button>打开二维码 SVG</button></a>
+          <div class="notice">手机扫码测试时，手机和电脑需要连接同一个 Wi-Fi。不要使用 localhost，手机访问 localhost 会指向手机自己。</div>
+          <div class="field"><label>签到链接</label><input id="checkinUrlInput" value="${esc(checkinUrl)}"></div>
+          ${state.checkinLinkInfo?.lanUrl ? `<p class="muted">推荐局域网链接：${esc(state.checkinLinkInfo.lanUrl)}</p>` : ""}
+          <button id="refreshQr">按当前链接刷新二维码</button>
+          <button id="copyCheckinUrl">复制链接</button>
+          <a href="${qrSrc}" target="_blank"><button>打开二维码 SVG</button></a>
         </div>
       </section>
     </main>`);
+  document.getElementById("refreshQr").onclick = () => {
+    state.checkinUrl = document.getElementById("checkinUrlInput").value.trim();
+    renderQr();
+  };
+  document.getElementById("copyCheckinUrl").onclick = () => {
+    navigator.clipboard.writeText(document.getElementById("checkinUrlInput").value.trim()).then(() => toast("已复制"));
+  };
 }
 
 init();

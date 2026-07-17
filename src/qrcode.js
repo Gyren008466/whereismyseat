@@ -39,9 +39,10 @@ function reedSolomon(data, degree) {
   const ecc = new Array(degree).fill(0);
   for (const byte of data) {
     const factor = byte ^ ecc[0];
-    ecc.shift();
-    ecc.push(0);
-    for (let i = 0; i < degree; i++) ecc[i] ^= gfMul(gen[i], factor);
+    for (let i = 0; i < degree - 1; i++) {
+      ecc[i] = ecc[i + 1] ^ gfMul(gen[i + 1], factor);
+    }
+    ecc[degree - 1] = gfMul(gen[degree], factor);
   }
   return ecc;
 }
