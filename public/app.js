@@ -497,7 +497,7 @@ function renderAssign() {
     </section>`);
 
   document.querySelectorAll("[data-manager]").forEach(button => button.onclick = () => {
-    state.selectedManager = button.dataset.manager;
+    state.selectedManager = state.selectedManager === button.dataset.manager ? null : button.dataset.manager;
     state.managerSearch = "";
     renderAssign();
   });
