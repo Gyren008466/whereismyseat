@@ -456,14 +456,11 @@ function renderImport() {
 }
 
 async function readFilePayload(file) {
-  if (file.name.toLowerCase().endsWith(".xlsx")) {
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return { filename: file.name, base64: btoa(binary) };
-  }
-  return { filename: file.name, text: await file.text() };
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return { filename: file.name, base64: btoa(binary) };
 }
 
 async function previewUpload() {

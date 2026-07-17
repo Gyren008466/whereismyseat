@@ -2,6 +2,7 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { TextDecoder } = require("node:util");
 
 const REQUIRED_HEADERS = ["客户姓名", "手机尾号后四位数（切勿上传完整手机号）", "客户经理名字"];
 const HEADER_ALIASES = {
@@ -88,6 +89,16 @@ function parseCsv(text) {
   }).filter(row => row.name || row.phoneTail || row.manager);
 }
 
+function decodeCsvText({ text, base64 }) {
+  if (base64) {
+    const buffer = Buffer.from(base64, "base64");
+    const utf8 = new TextDecoder("utf-8").decode(buffer);
+    if (!utf8.includes("\uFFFD")) return utf8;
+    return new TextDecoder("gb18030").decode(buffer);
+  }
+  return text;
+}
+
 function parseXlsx(base64) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "seat-xlsx-"));
   const input = path.join(tmpDir, "input.xlsx");
@@ -172,7 +183,7 @@ function parseUpload({ filename, text, base64 }) {
   const lower = String(filename || "").toLowerCase();
   if (lower.endsWith(".xlsx")) return parseXlsx(base64);
   if (lower.endsWith(".xls")) throw new Error("暂不支持 .xls 文件，请另存为 .xlsx 或 CSV 后上传");
-  return parseCsv(text);
+  return parseCsv(decodeCsvText({ text, base64 }));
 }
 
 module.exports = { parseUpload, REQUIRED_HEADERS };
