@@ -163,23 +163,27 @@ function renderHome() {
 
   document.querySelectorAll("[data-open]").forEach(button => {
     button.addEventListener("click", async () => {
-      const target = button.dataset.open;
-      if (target === "chairs") {
-        if (state.user.role !== "super_admin") {
-          toast("暂无权限");
+      try {
+        const target = button.dataset.open;
+        if (target === "chairs") {
+          if (state.user.role !== "super_admin") {
+            toast("暂无权限");
+            return;
+          }
+          if (state.status.hasLayout && !confirm("管理员已经摆好了椅子，确定要修改吗？")) return;
+          await loadLayout();
+        }
+        if (target === "import") await loadCustomers();
+        if (target === "assign") await loadAssignmentData();
+        if (target === "qr") {
+          await openQr();
           return;
         }
-        if (state.status.hasLayout && !confirm("管理员已经摆好了椅子，确定要修改吗？")) return;
-        await loadLayout();
+        state.view = target;
+        render();
+      } catch (error) {
+        toast(error.message || "打开失败");
       }
-      if (target === "import") await loadCustomers();
-      if (target === "assign") await loadAssignmentData();
-      if (target === "qr") {
-        await openQr();
-        return;
-      }
-      state.view = target;
-      render();
     });
   });
 }
@@ -627,11 +631,19 @@ function enablePan() {
 }
 
 async function openQr() {
-  const data = await api("/api/checkin/link-info");
-  state.checkinLinkInfo = data;
-  state.checkinUrl = data.lanUrl || data.publicUrl || `${location.origin}/checkin`;
   state.view = "qr";
   render();
+  try {
+    const data = await api("/api/checkin/link-info");
+    state.checkinLinkInfo = data;
+    state.checkinUrl = data.lanUrl || data.publicUrl || `${location.origin}/checkin`;
+    renderQr();
+  } catch (error) {
+    state.checkinLinkInfo = null;
+    state.checkinUrl = state.checkinUrl || `${location.origin}/checkin`;
+    renderQr();
+    toast(error.message || "二维码链接读取失败");
+  }
 }
 
 function renderQr() {
