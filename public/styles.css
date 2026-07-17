@@ -406,6 +406,15 @@ input, select {
   grid-template-columns: 56px 1fr;
 }
 
+.workspace.chair-preview {
+  grid-template-columns: 1fr;
+}
+
+.workspace.chair-preview .side,
+.workspace.chair-preview .right-panel {
+  display: none;
+}
+
 .side, .right-panel {
   background: #fff;
   border-right: 1px solid var(--line);
@@ -568,9 +577,31 @@ input, select {
 }
 
 .chair-canvas-shell {
+  position: relative;
   overflow: auto;
   padding: 18px;
   background: #e9eef6;
+}
+
+.preview-toggle {
+  position: sticky;
+  top: 0;
+  left: calc(100% - 120px);
+  z-index: 6;
+  min-width: 104px;
+  margin: 0 0 -44px auto;
+  display: block;
+  background: #fff;
+  border-color: #c9d5e8;
+  box-shadow: 0 8px 22px rgba(15,23,42,.16);
+}
+
+.workspace.chair-preview .chair-canvas-shell {
+  padding: 18px 28px 28px;
+}
+
+.workspace.chair-preview .chair-stage {
+  min-width: 1180px;
 }
 
 .chair-stage {

@@ -14,6 +14,7 @@ const state = {
   layout: null,
   customers: [],
   chairBrush: "chair",
+  chairPreview: false,
   activeLetter: "A",
   colors: { ...defaultColors },
   importPreview: null,
@@ -238,6 +239,7 @@ function renderHome() {
             return;
           }
           if (state.status.hasLayout && !confirm("管理员已经摆好了椅子，确定要修改吗？")) return;
+          state.chairPreview = false;
           await loadLayout();
         }
         if (target === "import") await loadCustomers();
@@ -310,7 +312,7 @@ function renderChairEditor() {
     </div>
     <div class="notice">清除后需要点击“保存布局并返回首页”，排座位页面才会使用最新布局。</div>`;
   shell(h`
-    <section class="workspace">
+    <section class="workspace ${state.chairPreview ? "chair-preview" : ""}">
       <aside class="side">
         <h2>编辑模式</h2>
         <div class="mode-row">
@@ -323,6 +325,7 @@ function renderChairEditor() {
         ${state.chairBrush === "erase" ? erasePanel : ""}
       </aside>
       <main class="chair-canvas-shell">
+        <button class="preview-toggle" id="toggleChairPreview">${state.chairPreview ? "退出预览" : "全局预览"}</button>
         <div class="chair-stage">
           <div class="fixed-led">LED</div>
           <div class="grid-editor">
@@ -344,6 +347,10 @@ function renderChairEditor() {
       </aside>
     </section>`);
 
+  document.getElementById("toggleChairPreview").onclick = () => {
+    state.chairPreview = !state.chairPreview;
+    renderChairEditor();
+  };
   document.querySelectorAll("[data-brush]").forEach(button => button.onclick = () => {
     state.chairBrush = button.dataset.brush;
     renderChairEditor();
@@ -362,6 +369,7 @@ function renderChairEditor() {
     renderChairEditor();
   });
   document.querySelectorAll(".grid-editor .cell").forEach(cellEl => cellEl.onclick = () => {
+    if (state.chairPreview) return;
     const row = Number(cellEl.dataset.row);
     const col = Number(cellEl.dataset.col);
     state.layout.cells = state.layout.cells.filter(cell => !(cell.row === row && cell.col === col));
