@@ -362,6 +362,10 @@ input, select {
   font-weight: 800;
 }
 
+.manager-stat-head span:not(:first-child) {
+  text-align: center;
+}
+
 .manager-stat-list {
   display: grid;
   grid-template-columns: 1fr;
