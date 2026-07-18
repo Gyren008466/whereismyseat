@@ -350,8 +350,8 @@ input, select {
 .manager-stat-head,
 .manager-stat-row {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) repeat(4, minmax(74px, .5fr));
-  gap: 8px;
+  grid-template-columns: minmax(160px, 1.4fr) repeat(4, minmax(86px, .7fr));
+  column-gap: 12px;
   align-items: center;
 }
 
@@ -364,16 +364,17 @@ input, select {
 
 .manager-stat-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: 1fr;
+  gap: 6px;
 }
 
 .manager-stat-row {
-  min-height: 42px;
-  padding: 8px 10px;
-  border: 1px solid #e1e8f3;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 1px solid #e6edf7;
   border-radius: 8px;
   background: #fbfdff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
 }
 
 .manager-stat-row b {
@@ -1021,13 +1022,11 @@ th {
   .home-grid, .home-dashboard, .import-layout, .qr-area {
     grid-template-columns: 1fr;
   }
-  .manager-stat-list {
-    grid-template-columns: 1fr;
-  }
   .manager-stat-head,
   .manager-stat-row {
-    grid-template-columns: minmax(90px, 1fr) repeat(4, minmax(48px, .5fr));
+    grid-template-columns: minmax(92px, 1fr) repeat(4, minmax(50px, .5fr));
     font-size: 13px;
+    column-gap: 6px;
   }
   .workspace {
     grid-template-columns: 220px 1fr;
