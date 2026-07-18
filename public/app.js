@@ -99,16 +99,6 @@ function snapshotFilename(date = new Date()) {
   return `光启汇南京站排座_${stamp}.png`;
 }
 
-function collectSnapshotCss() {
-  return [...document.styleSheets].map(sheet => {
-    try {
-      return [...sheet.cssRules].map(rule => rule.cssText).join("\n");
-    } catch {
-      return "";
-    }
-  }).join("\n");
-}
-
 function canvasToBlob(canvas) {
   return new Promise(resolve => canvas.toBlob(resolve, "image/png", 1));
 }
@@ -135,9 +125,140 @@ async function prepareBlobSaver(filename) {
   };
 }
 
+function roundRectPath(context, x, y, width, height, radius) {
+  const safeRadius = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + safeRadius, y);
+  context.lineTo(x + width - safeRadius, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + safeRadius);
+  context.lineTo(x + width, y + height - safeRadius);
+  context.quadraticCurveTo(x + width, y + height, x + width - safeRadius, y + height);
+  context.lineTo(x + safeRadius, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - safeRadius);
+  context.lineTo(x, y + safeRadius);
+  context.quadraticCurveTo(x, y, x + safeRadius, y);
+  context.closePath();
+}
+
+function drawRoundedRect(context, x, y, width, height, radius, fill, stroke, lineWidth = 1) {
+  roundRectPath(context, x, y, width, height, radius);
+  if (fill) {
+    context.fillStyle = fill;
+    context.fill();
+  }
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = lineWidth;
+    context.stroke();
+  }
+}
+
+function fitText(context, text, maxWidth, maxFontSize, minFontSize, weight = 800) {
+  for (let size = maxFontSize; size >= minFontSize; size -= 1) {
+    context.font = `${weight} ${size}px Arial, "Microsoft YaHei", sans-serif`;
+    if (context.measureText(text).width <= maxWidth) return size;
+  }
+  context.font = `${weight} ${minFontSize}px Arial, "Microsoft YaHei", sans-serif`;
+  return minFontSize;
+}
+
+function buildAssignmentSnapshotCanvas() {
+  if (!state.layout) throw new Error("当前没有可生成的座位画布");
+  const scale = 2;
+  const cellWidth = 74;
+  const cellHeight = 42;
+  const gap = 10;
+  const padding = 64;
+  const ledWidth = 280;
+  const ledHeight = 40;
+  const headerHeight = 120;
+  const gridWidth = state.layout.cols * cellWidth + (state.layout.cols - 1) * gap;
+  const gridHeight = state.layout.rows * cellHeight + (state.layout.rows - 1) * gap;
+  const width = Math.max(gridWidth + padding * 2, ledWidth + padding * 2);
+  const height = headerHeight + gridHeight + padding;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(height * scale);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+
+  const context = canvas.getContext("2d");
+  context.scale(scale, scale);
+  context.fillStyle = "#2f3136";
+  context.fillRect(0, 0, width, height);
+
+  context.fillStyle = "#ffffff";
+  context.fillRect((width - ledWidth) / 2, 28, ledWidth, ledHeight);
+  context.fillStyle = "#111827";
+  context.font = '900 26px Arial, "Microsoft YaHei", sans-serif';
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("LED", width / 2, 28 + ledHeight / 2);
+
+  const assignedBySeat = new Map(state.customers.filter(customer => customer.seatCode).map(customer => [customer.seatCode, customer]));
+  const chairCells = state.layout.cells.filter(cell => cell.type === "chair");
+  const totalCustomers = state.customers.length;
+  const assignedCount = state.customers.filter(customer => customer.seatCode).length;
+  const unassignedCount = totalCustomers - assignedCount;
+  const emptySeatCount = chairCells.filter(cell => !assignedBySeat.has(cell.seatCode)).length;
+  context.fillStyle = "rgba(255,255,255,.82)";
+  context.font = '800 14px Arial, "Microsoft YaHei", sans-serif';
+  context.fillText(`客户 ${totalCustomers} 人 · 已排座 ${assignedCount} 人 · 未排座 ${unassignedCount} 人 · 空座 ${emptySeatCount} 个`, width / 2, 88);
+
+  const cells = new Map(state.layout.cells.map(cell => [cellKey(cell.row, cell.col), cell]));
+  const startX = (width - gridWidth) / 2;
+  const startY = headerHeight;
+  for (let row = 1; row <= state.layout.rows; row += 1) {
+    for (let col = 1; col <= state.layout.cols; col += 1) {
+      const cell = cells.get(cellKey(row, col));
+      if (!cell) continue;
+      const x = startX + (col - 1) * (cellWidth + gap);
+      const y = startY + (row - 1) * (cellHeight + gap);
+      if (cell.type === "aisle") {
+        drawRoundedRect(context, x, y, cellWidth, cellHeight, 5, "#d9dee8", null);
+        context.fillStyle = "#8fa0b8";
+        context.font = '800 16px Arial, "Microsoft YaHei", sans-serif';
+        context.fillText("道", x + cellWidth / 2, y + cellHeight / 2);
+        continue;
+      }
+
+      const customer = assignedBySeat.get(cell.seatCode);
+      const color = cell.color || state.colors[cell.letter] || "#2563eb";
+      drawRoundedRect(context, x, y, cellWidth, cellHeight, 5, "#ffffff", color, 1.6);
+      if (customer) {
+        context.fillStyle = color;
+        context.font = '900 10px Arial, "Microsoft YaHei", sans-serif';
+        context.textAlign = "left";
+        context.textBaseline = "top";
+        context.fillText(cell.seatCode, x + 6, y + 5);
+
+        context.fillStyle = color;
+        context.globalAlpha = .14;
+        context.font = '900 28px Arial, "Microsoft YaHei", sans-serif';
+        context.textAlign = "right";
+        context.textBaseline = "bottom";
+        context.fillText(cell.seatCode, x + cellWidth - 4, y + cellHeight + 1);
+        context.globalAlpha = 1;
+
+        context.fillStyle = "#111827";
+        fitText(context, customer.name, cellWidth - 10, 15, 11, 900);
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(customer.name, x + cellWidth / 2, y + cellHeight / 2 + 4);
+      } else {
+        context.fillStyle = color;
+        context.font = '900 13px Arial, "Microsoft YaHei", sans-serif';
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(cell.seatCode, x + cellWidth / 2, y + cellHeight / 2);
+      }
+    }
+  }
+  return canvas;
+}
+
 async function generateAssignmentSnapshot() {
-  const map = document.getElementById("seatMap");
-  if (!map) {
+  if (!state.layout) {
     toast("当前没有可生成的座位画布");
     return;
   }
@@ -151,48 +272,14 @@ async function generateAssignmentSnapshot() {
     return;
   }
 
-  const clone = map.cloneNode(true);
-  clone.removeAttribute("id");
-  clone.classList.add("snapshot-seat-map");
-  clone.style.transform = "none";
-  clone.style.position = "relative";
-  clone.style.left = "auto";
-  clone.style.top = "auto";
-  clone.style.transition = "none";
-
-  const padding = 48;
-  const width = Math.ceil((map.offsetWidth || map.scrollWidth) + padding * 2);
-  const height = Math.ceil((map.offsetHeight || map.scrollHeight) + padding * 2);
-  const css = `${collectSnapshotCss()}
-    .snapshot-export { width:${width}px; min-height:${height}px; box-sizing:border-box; padding:${padding}px; background:#2f3136; font-family:Arial, "Microsoft YaHei", sans-serif; }
-    .snapshot-export .seat-map { position:relative !important; left:auto !important; top:auto !important; transform:none !important; transition:none !important; margin:0 auto !important; }
-    .snapshot-export .seat-guide { display:none !important; }
-  `;
-  const html = `<div xmlns="http://www.w3.org/1999/xhtml" class="snapshot-export"><style>${css}</style>${clone.outerHTML}</div>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${html}</foreignObject></svg>`;
-  const img = new Image();
-  const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   try {
-    await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = reject;
-      img.src = svgUrl;
-    });
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#2f3136";
-    context.fillRect(0, 0, width, height);
-    context.drawImage(img, 0, 0);
+    const canvas = buildAssignmentSnapshotCanvas();
     const blob = await canvasToBlob(canvas);
     if (!blob) throw new Error("生成图片失败");
     await saveSnapshot(blob);
     toast("快照已生成");
   } catch (error) {
     toast(error.message || "生成快照失败");
-  } finally {
-    URL.revokeObjectURL(svgUrl);
   }
 }
 
