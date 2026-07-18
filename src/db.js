@@ -236,6 +236,7 @@ function listCustomers() {
       customers.name,
       customers.phone_tail AS phoneTail,
       customers.manager,
+      customers.sort_order AS sortOrder,
       customers.updated_at AS updatedAt,
       seat_assignments.seat_code AS seatCode,
       checkins.checked_in_at AS checkedInAt

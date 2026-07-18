@@ -432,9 +432,10 @@ function renderImport() {
           </div>
           <input id="customerSearch" placeholder="搜索姓名、尾号、客户经理" value="${esc(query)}">
           <table style="margin-top:10px">
-            <thead><tr><th>客户姓名</th><th>尾号</th><th>客户经理</th><th>签到</th><th>座位</th><th>操作</th></tr></thead>
+            <thead><tr><th>序号</th><th>客户姓名</th><th>尾号</th><th>客户经理</th><th>签到</th><th>座位</th><th>操作</th></tr></thead>
             <tbody>
-              ${rows.map(c => h`<tr data-id="${c.id}">
+              ${rows.map((c, index) => h`<tr data-id="${c.id}">
+                <td class="row-index">${esc(c.sortOrder || index + 1)}</td>
                 <td><input data-edit="name" value="${esc(c.name)}"></td>
                 <td><input data-edit="phoneTail" value="${esc(c.phoneTail)}" maxlength="4"></td>
                 <td><input data-edit="manager" value="${esc(c.manager)}"></td>

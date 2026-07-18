@@ -707,6 +707,12 @@ th {
   background: #f8fafc;
 }
 
+.row-index {
+  width: 52px;
+  color: var(--muted);
+  font-weight: 800;
+}
+
 .status {
   display: inline-flex;
   align-items: center;
