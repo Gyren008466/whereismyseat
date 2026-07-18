@@ -4,7 +4,9 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "backup:db": "node scripts/backup-db.js",
+    "verify:db": "node scripts/verify-db.js"
   },
   "engines": {
     "node": ">=22"
