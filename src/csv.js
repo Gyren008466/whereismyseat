@@ -166,7 +166,7 @@ for row in rows[header_row_index + 1:]:
     }
     if item["name"] or item["phoneTail"] or item["manager"]:
         out.append(item)
-print(json.dumps(out, ensure_ascii=False))
+print(json.dumps(out, ensure_ascii=True))
 `, "utf8");
   const bundledPython = "C:\\Users\\admin\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe";
   const python = process.env.PYTHON_PATH || (fs.existsSync(bundledPython) ? bundledPython : "python");
