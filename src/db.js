@@ -143,9 +143,29 @@ function getActiveSession(userId, ttlMs) {
   `).get(userId, cutoff);
 }
 
-function createSession(userId, sessionToken) {
+function createSession(userId, sessionToken, options = {}) {
   const now = nowIso();
-  db.prepare("UPDATE sessions SET active = 0 WHERE user_id = ?").run(userId);
+  const exclusive = options.exclusive !== false;
+  const maxActive = Math.max(1, Number(options.maxActive || 1));
+  if (options.ttlMs) {
+    const cutoff = new Date(Date.now() - options.ttlMs).toISOString();
+    db.prepare("UPDATE sessions SET active = 0 WHERE user_id = ? AND last_seen_at <= ?").run(userId, cutoff);
+  }
+  if (exclusive) {
+    db.prepare("UPDATE sessions SET active = 0 WHERE user_id = ?").run(userId);
+  } else {
+    const activeSessions = db.prepare(`
+      SELECT id FROM sessions
+      WHERE user_id = ? AND active = 1
+      ORDER BY last_seen_at ASC, id ASC
+    `).all(userId);
+    const overflow = activeSessions.length - maxActive + 1;
+    if (overflow > 0) {
+      const ids = activeSessions.slice(0, overflow).map(session => session.id);
+      const placeholders = ids.map(() => "?").join(",");
+      db.prepare(`UPDATE sessions SET active = 0 WHERE id IN (${placeholders})`).run(...ids);
+    }
+  }
   db.prepare(`
     INSERT INTO sessions (user_id, token, created_at, last_seen_at, active)
     VALUES (?, ?, ?, ?, 1)

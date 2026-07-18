@@ -6,16 +6,27 @@ const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, "seat-arranger.sqlite
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS || 10 * 60 * 1000);
 
+function requiredPassword(envName) {
+  const value = process.env[envName];
+  if (value) return value;
+  throw new Error(`${envName} 环境变量未设置`);
+}
+
 const ADMIN_USERS = [
   {
     username: "adminA",
-    password: process.env.ADMIN_A_PASSWORD || "adminA123",
+    password: requiredPassword("ADMIN_A_PASSWORD"),
     role: "super_admin"
   },
   {
     username: "adminB",
-    password: process.env.ADMIN_B_PASSWORD || "adminB123",
+    password: requiredPassword("ADMIN_B_PASSWORD"),
     role: "admin"
+  },
+  {
+    username: "guangqihui",
+    password: requiredPassword("MANAGER_VIEW_PASSWORD"),
+    role: "manager_viewer"
   }
 ];
 

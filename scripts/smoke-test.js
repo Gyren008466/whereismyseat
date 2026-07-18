@@ -40,7 +40,7 @@ async function main() {
   db.prepare("UPDATE sessions SET active = 0").run();
   const login = await req("/api/login", {
     method: "POST",
-    body: JSON.stringify({ username: "adminA", password: "adminA123" })
+    body: JSON.stringify({ username: "adminA", password: process.env.ADMIN_A_PASSWORD })
   });
   await req("/api/layout", {
     method: "PUT",

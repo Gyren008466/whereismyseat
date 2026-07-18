@@ -78,6 +78,16 @@ function requireSuperAdmin(req, res) {
   return user;
 }
 
+function requireAdmin(req, res) {
+  const user = requireUser(req, res);
+  if (!user) return null;
+  if (!["super_admin", "admin"].includes(user.role)) {
+    json(res, 403, { error: "暂无权限" });
+    return null;
+  }
+  return user;
+}
+
 function publicBaseUrl(req) {
   if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/$/, "");
   const proto = req.headers["x-forwarded-proto"] || "http";
@@ -116,7 +126,8 @@ async function routeApi(req, res, url) {
         json(res, 401, { error: "账号或密码错误" });
         return;
       }
-      const active = store.getActiveSession(user.id, SESSION_TTL_MS);
+      const isManagerViewer = user.role === "manager_viewer";
+      const active = isManagerViewer ? null : store.getActiveSession(user.id, SESSION_TTL_MS);
       if (active && !body.force) {
         json(res, 409, {
           error: "目前账号管理员正在使用，请联系管理员",
@@ -125,7 +136,11 @@ async function routeApi(req, res, url) {
         return;
       }
       const sessionToken = token();
-      store.createSession(user.id, sessionToken);
+      store.createSession(user.id, sessionToken, {
+        exclusive: !isManagerViewer,
+        maxActive: isManagerViewer ? 30 : 1,
+        ttlMs: SESSION_TTL_MS
+      });
       setSessionCookie(res, sessionToken);
       json(res, 200, { user: { username: user.username, role: user.role } });
       return;
@@ -188,7 +203,7 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/layout") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       json(res, 200, { layout: store.getLayout() });
       return;
@@ -204,7 +219,7 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/customers/template") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const buffer = Buffer.from("\uFEFF" + REQUIRED_HEADERS.join(",") + "\r\n", "utf8");
       sendDownload(res, "客户名单模板.csv", buffer, "text/csv; charset=utf-8");
@@ -219,7 +234,7 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "POST" && url.pathname === "/api/customers/preview") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const body = await readJson(req);
       const parsed = parseUpload(body).map(customer => ({
@@ -243,7 +258,7 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "POST" && url.pathname === "/api/customers/commit") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const body = await readJson(req);
       store.replaceCustomers(body.customers || []);
@@ -252,7 +267,7 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "POST" && url.pathname === "/api/customers") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const body = await readJson(req);
       const id = store.addCustomer(body);
@@ -262,7 +277,7 @@ async function routeApi(req, res, url) {
 
     const customerMatch = /^\/api\/customers\/(\d+)$/.exec(url.pathname);
     if (customerMatch && req.method === "PATCH") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const body = await readJson(req);
       store.updateCustomer(customerMatch[1], body);
@@ -270,7 +285,7 @@ async function routeApi(req, res, url) {
       return;
     }
     if (customerMatch && req.method === "DELETE") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       store.deleteCustomer(customerMatch[1]);
       json(res, 200, { ok: true, customers: store.listCustomers() });
@@ -278,14 +293,14 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/assignments") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       json(res, 200, { layout: store.getLayout(), customers: store.listCustomers() });
       return;
     }
 
     if (req.method === "POST" && url.pathname === "/api/assignments") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const body = await readJson(req);
       store.assignSeat(body.customerId, body.seatCode);
@@ -295,7 +310,7 @@ async function routeApi(req, res, url) {
 
     const assignmentMatch = /^\/api\/assignments\/(\d+)$/.exec(url.pathname);
     if (assignmentMatch && req.method === "DELETE") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       store.unassignSeat(assignmentMatch[1]);
       json(res, 200, { ok: true, customers: store.listCustomers() });
@@ -336,7 +351,7 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/checkin/link-info") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const publicUrl = `${publicBaseUrl(req)}/checkin`;
       const lanBases = localLanBaseUrls(req.appBasePath || "");
@@ -349,14 +364,14 @@ async function routeApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/exports/checkins.csv") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       sendDownload(res, "签到情况.csv", checkinCsv(store.listCustomers()), "text/csv; charset=utf-8");
       return;
     }
 
     if (req.method === "GET" && url.pathname === "/api/exports/signin.docx") {
-      const user = requireUser(req, res);
+      const user = requireAdmin(req, res);
       if (!user) return;
       const file = await signInDoc(store.listCustomers());
       sendDownload(res, file.filename, file.buffer, file.contentType);
@@ -414,5 +429,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Seat arranger running at http://127.0.0.1:${PORT}`);
-  console.log("Default accounts: adminA/adminA123, adminB/adminB123");
+  console.log("Login passwords are loaded from ADMIN_A_PASSWORD, ADMIN_B_PASSWORD, and MANAGER_VIEW_PASSWORD.");
 });

@@ -25,6 +25,7 @@ const state = {
   colors: { ...defaultColors },
   importPreview: null,
   selectedManager: null,
+  selectedManagerDetail: null,
   checkinUrl: null,
   checkinLinkInfo: null,
   managerFilter: "all",
@@ -76,6 +77,46 @@ function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
+}
+
+function formatCheckinTime(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date).replace(/\//g, "-");
+}
+
+function isManagerViewer() {
+  return state.user?.role === "manager_viewer";
+}
+
+function roleLabel() {
+  if (state.user.role === "super_admin") return "最高权限";
+  if (state.user.role === "manager_viewer") return "客户经理查看";
+  return "管理员";
+}
+
+function managerNames() {
+  return [...new Set(state.customers.map(customer => customer.manager))];
+}
+
+async function enterAfterLogin() {
+  if (isManagerViewer()) {
+    await loadCustomers();
+    state.selectedManagerDetail = state.selectedManagerDetail || managerNames()[0] || "";
+    state.view = "managerDetail";
+    render();
+    return;
+  }
+  await loadStatus();
+  render();
 }
 
 function customerDuplicateKey(customer) {
@@ -302,8 +343,7 @@ async function init() {
   try {
     const data = await api("/api/me");
     state.user = data.user;
-    await loadStatus();
-    render();
+    await enterAfterLogin();
   } catch {
     renderLogin();
   }
@@ -324,6 +364,7 @@ function renderLogin() {
         <div class="field"><label>密码</label><input name="password" type="password" autocomplete="current-password" required></div>
         <div class="field"><button class="primary" style="width:100%">登录</button></div>
         <p class="muted">为避免数据冲突，同一管理员账号仅限1人在线。若提示账号正在使用，请先沟通确认后再登录。</p>
+        <p class="muted">客户经理专属账号最高30人同时在线。</p>
       </form>
     </main>`;
   document.getElementById("loginForm").addEventListener("submit", async event => {
@@ -337,8 +378,7 @@ function renderLogin() {
     try {
       const data = await login(false);
       state.user = data.user;
-      await loadStatus();
-      render();
+      await enterAfterLogin();
     } catch (error) {
       if (error.status === 409 && error.data?.takeoverAvailable) {
         const takeover = confirm("账号可能未正常退出，是否强制接管？\n\n确认后，另一端正在使用的同账号会被踢下线。");
@@ -346,8 +386,7 @@ function renderLogin() {
         try {
           const data = await login(true);
           state.user = data.user;
-          await loadStatus();
-          render();
+          await enterAfterLogin();
           toast("已强制接管账号");
         } catch (takeoverError) {
           toast(takeoverError.message);
@@ -360,20 +399,23 @@ function renderLogin() {
 }
 
 function shell(content) {
+  const viewer = isManagerViewer();
   app.innerHTML = h`
     <div class="app-shell">
       <header class="topbar">
-        <button class="brand brand-button" id="brandHome" type="button"><span>光启汇座席管理平台</span></button>
+        ${viewer ? `<div class="brand"><span>光启汇座席管理平台</span></div>` : `<button class="brand brand-button" id="brandHome" type="button"><span>光启汇座席管理平台</span></button>`}
         <div class="top-actions">
-          <span class="muted">${esc(state.user.username)} · ${state.user.role === "super_admin" ? "最高权限" : "管理员"}</span>
-          <button id="homeBtn">首页</button>
+          <span class="muted">${esc(state.user.username)} · ${roleLabel()}</span>
+          ${viewer ? "" : `<button id="homeBtn">首页</button>`}
           <button id="logoutBtn">退出</button>
         </div>
       </header>
       ${content}
     </div>`;
-  document.getElementById("brandHome").onclick = goHomeSafely;
-  document.getElementById("homeBtn").onclick = goHomeSafely;
+  if (!viewer) {
+    document.getElementById("brandHome").onclick = goHomeSafely;
+    document.getElementById("homeBtn").onclick = goHomeSafely;
+  }
   document.getElementById("logoutBtn").onclick = async () => {
     await api("/api/logout", { method: "POST", body: "{}" });
     renderLogin();
@@ -425,11 +467,15 @@ async function goHomeSafely() {
 }
 
 function render() {
+  if (isManagerViewer() && state.view !== "managerDetail") {
+    state.view = "managerDetail";
+  }
   if (state.view === "home") renderHome();
   if (state.view === "chairs") renderChairEditor();
   if (state.view === "import") renderImport();
   if (state.view === "assign") renderAssign();
   if (state.view === "qr") renderQr();
+  if (state.view === "managerDetail") renderManagerDetail();
 }
 
 function renderHome() {
@@ -491,12 +537,12 @@ function renderHome() {
           ${progressBar("签到进度", checkedInCount, customerCount, checkinPercent, "checkin-tone")}
         </article>
         <article class="dashboard-card manager-dashboard">
-          <div class="dashboard-title"><span>按客户经理分类</span><small>${managerStats.length} 位客户经理</small></div>
+          <div class="dashboard-title"><span>按客户经理分类 <em class="title-hint">（点名字查看详情）</em></span><small>${managerStats.length} 位客户经理</small></div>
           <div class="manager-stat-head"><span>客户经理</span><span>客户数</span><span>已排座</span><span>已签到</span><span>签到率</span></div>
           <div class="manager-stat-list">
             ${managerStats.length ? managerStats.map(stat => h`
               <div class="manager-stat-row">
-                <b>${esc(stat.manager)}</b>
+                <button class="manager-detail-link" data-manager-detail="${esc(stat.manager)}">${esc(stat.manager)}</button>
                 <span>${stat.customerCount}</span>
                 <span>${stat.assignedCount}</span>
                 <span>${stat.checkedInCount}</span>
@@ -533,6 +579,66 @@ function renderHome() {
       }
     });
   });
+
+  document.querySelectorAll("[data-manager-detail]").forEach(button => {
+    button.onclick = async () => {
+      state.selectedManagerDetail = button.dataset.managerDetail;
+      await loadCustomers();
+      state.view = "managerDetail";
+      render();
+    };
+  });
+}
+
+function renderManagerDetail() {
+  const managers = managerNames();
+  if (!state.selectedManagerDetail || !managers.includes(state.selectedManagerDetail)) {
+    state.selectedManagerDetail = managers[0] || "";
+  }
+  const manager = state.selectedManagerDetail;
+  const rows = state.customers.filter(customer => customer.manager === manager);
+  const viewer = isManagerViewer();
+  shell(h`
+    <main class="page manager-detail-page">
+      <section class="panel manager-detail-panel">
+        <div class="manager-detail-top">
+          <h2>${esc(manager)}的客户排座和签到情况</h2>
+          ${viewer ? "" : `<button id="backToHome" class="secondary">返回首页</button>`}
+        </div>
+        <div class="manager-detail-filter">
+          <label>客户经理</label>
+          <select id="managerDetailSelect">
+            ${managers.map(name => `<option value="${esc(name)}" ${name === manager ? "selected" : ""}>${esc(name)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="manager-detail-table-wrap">
+          <table class="manager-detail-table">
+            <thead>
+              <tr>
+                <th>客户姓名</th>
+                <th>是否排座</th>
+                <th>是否签到</th>
+                <th>签到时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.length ? rows.map(customer => h`
+                <tr>
+                  <td>${esc(customer.name)}</td>
+                  <td><span class="status ${customer.seatCode ? "done" : ""}">${customer.seatCode ? `已排 ${esc(customer.seatCode)}` : "未排"}</span></td>
+                  <td><span class="status ${customer.checkedInAt ? "done" : ""}">${customer.checkedInAt ? "已签到" : "未签到"}</span></td>
+                  <td>${formatCheckinTime(customer.checkedInAt)}</td>
+                </tr>`).join("") : `<tr><td colspan="4" class="empty-cell">暂无客户</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>`);
+  document.getElementById("managerDetailSelect").onchange = event => {
+    state.selectedManagerDetail = event.target.value;
+    renderManagerDetail();
+  };
+  if (!viewer) document.getElementById("backToHome").onclick = goHomeSafely;
 }
 
 async function loadLayout() {
