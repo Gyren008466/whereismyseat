@@ -17,7 +17,7 @@ async function api(url, options = {}) {
   return data;
 }
 
-function renderSearch(message = "") {
+function renderSearch(message = "", messageType = "") {
   app.innerHTML = `
     <section class="card">
       <h1>现场签到·光启汇南京站</h1>
@@ -25,12 +25,12 @@ function renderSearch(message = "") {
       <input id="phoneTail" inputmode="numeric" maxlength="4" placeholder="例如 1234">
       <button id="searchPhone">查询座位</button>
       <button class="secondary" id="showName">手机号不确定，按姓名查询</button>
-      ${message ? `<div class="notice" style="margin-top:12px">${esc(message)}</div>` : ""}
+      ${message ? `<div class="notice ${messageType}" style="margin-top:12px">${esc(message)}</div>` : ""}
     </section>`;
   document.getElementById("searchPhone").onclick = async () => {
     const tail = document.getElementById("phoneTail").value.trim();
     if (!/^\d{4}$/.test(tail)) {
-      renderSearch("请输入4位数字。");
+      renderSearch("请输入4位数字。", "error");
       return;
     }
     await search({ phoneTail: tail });
@@ -38,7 +38,7 @@ function renderSearch(message = "") {
   document.getElementById("showName").onclick = () => renderNameSearch();
 }
 
-function renderNameSearch(message = "") {
+function renderNameSearch(message = "", messageType = "") {
   app.innerHTML = `
     <section class="card">
       <h1>姓名查询</h1>
@@ -46,12 +46,12 @@ function renderNameSearch(message = "") {
       <input id="name" placeholder="请输入姓名">
       <button id="searchName">查询</button>
       <button class="secondary" id="back">返回手机号查询</button>
-      ${message ? `<div class="notice" style="margin-top:12px">${esc(message)}</div>` : ""}
+      ${message ? `<div class="notice ${messageType}" style="margin-top:12px">${esc(message)}</div>` : ""}
     </section>`;
   document.getElementById("searchName").onclick = async () => {
     const name = document.getElementById("name").value.trim();
     if (!name) {
-      renderNameSearch("请输入姓名。");
+      renderNameSearch("请输入姓名。", "error");
       return;
     }
     await search({ name });
@@ -64,8 +64,8 @@ async function search(query) {
     const params = new URLSearchParams(query);
     const data = await api(`/api/checkin/search?${params}`);
     if (data.results.length === 0) {
-      if (query.phoneTail) renderNameSearch("未查询到座位，请输入姓名，或联系现场工作人员。");
-      else renderNameSearch("仍未找到，请联系现场工作人员。");
+      if (query.phoneTail) renderNameSearch("未查询到座位，请输入姓名，或联系现场工作人员。", "error");
+      else renderNameSearch("仍未找到，请联系现场工作人员。", "error");
       return;
     }
     if (data.results.length === 1) {
@@ -75,7 +75,7 @@ async function search(query) {
     }
     renderCandidates(data.results);
   } catch (error) {
-    renderSearch(error.message);
+    renderSearch(error.message, "error");
   }
 }
 
