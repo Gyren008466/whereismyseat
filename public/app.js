@@ -255,8 +255,8 @@ function renderHome() {
           ${progressBar("签到进度", checkedInCount, customerCount, checkinPercent, "checkin-tone")}
         </article>
         <article class="dashboard-card manager-dashboard">
-          <div class="dashboard-title"><span>客户经理完成度</span><small>${managerStats.length} 位客户经理</small></div>
-          <div class="manager-stat-head"><span>客户经理</span><span>客户</span><span>排座</span><span>签到</span><span>签到率</span></div>
+          <div class="dashboard-title"><span>按客户经理分类</span><small>${managerStats.length} 位客户经理</small></div>
+          <div class="manager-stat-head"><span>客户经理</span><span>客户数</span><span>已排座</span><span>已签到</span><span>签到率</span></div>
           <div class="manager-stat-list">
             ${managerStats.length ? managerStats.map(stat => h`
               <div class="manager-stat-row">
