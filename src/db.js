@@ -264,10 +264,28 @@ function identity(customer) {
 
 function compareCustomers(incoming) {
   const oldList = listCustomers();
-  const oldMap = new Map(oldList.map(c => [identity(c), c]));
-  const newMap = new Map(incoming.map(c => [identity(c), c]));
-  const added = incoming.filter(c => !oldMap.has(identity(c)));
-  const removed = oldList.filter(c => !newMap.has(identity(c)));
+  const oldByIdentity = new Map();
+  const newByIdentity = new Map();
+  for (const customer of oldList) {
+    const key = identity(customer);
+    if (!oldByIdentity.has(key)) oldByIdentity.set(key, []);
+    oldByIdentity.get(key).push(customer);
+  }
+  for (const customer of incoming) {
+    const key = identity(customer);
+    if (!newByIdentity.has(key)) newByIdentity.set(key, []);
+    newByIdentity.get(key).push(customer);
+  }
+  const added = [];
+  const removed = [];
+  for (const customer of incoming) {
+    const match = oldByIdentity.get(identity(customer))?.shift();
+    if (!match) added.push(customer);
+  }
+  for (const customer of oldList) {
+    const match = newByIdentity.get(identity(customer))?.shift();
+    if (!match) removed.push(customer);
+  }
   return {
     previousImport: latestImport(),
     added,
