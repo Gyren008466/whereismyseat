@@ -24,6 +24,7 @@ const state = {
   checkinLinkInfo: null,
   managerFilter: "all",
   managerSearch: "",
+  assignGuideCollapsed: localStorage.getItem("assignGuideCollapsed") === "1",
   pan: { x: -360, y: -230 },
   zoom: 1
 };
@@ -674,6 +675,16 @@ function renderAssign() {
         <div class="seat-map" id="seatMap" style="transform:translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})">
           <div class="fixed-led">LED</div>
           <div class="seat-summary">客户 ${totalCustomers} 人 · 已排座 ${assignedCount} 人 · 未排座 ${unassignedCustomers.length} 人 · 空座 ${emptySeatCount} 个</div>
+          <div class="seat-guide ${state.assignGuideCollapsed ? "collapsed" : ""}">
+            ${state.assignGuideCollapsed
+              ? `<button id="toggleAssignGuide">操作说明</button>`
+              : `<div class="seat-guide-items">
+                  <span><b>排座</b> 长按客户姓名，拖到座位牌号</span>
+                  <span><b>取消排座</b> 右键双击座位上的客户姓名</span>
+                  <span><b>快速换座</b> 将已排客户拖到新的座位牌号</span>
+                </div>
+                <button id="toggleAssignGuide">收起</button>`}
+          </div>
           <div class="seat-grid" style="grid-template-columns:repeat(${state.layout.cols},58px);grid-template-rows:repeat(${state.layout.rows},40px)">
             ${Array.from({ length: state.layout.rows * state.layout.cols }, (_, index) => {
               const row = Math.floor(index / state.layout.cols) + 1;
@@ -718,6 +729,19 @@ function renderAssign() {
   document.querySelectorAll("[data-customer]").forEach(row => {
     row.addEventListener("dragstart", event => event.dataTransfer.setData("text/customer-id", row.dataset.customer));
   });
+  document.getElementById("toggleAssignGuide")?.addEventListener("click", () => {
+    state.assignGuideCollapsed = !state.assignGuideCollapsed;
+    localStorage.setItem("assignGuideCollapsed", state.assignGuideCollapsed ? "1" : "0");
+    renderAssign();
+  });
+  let lastRightClick = { seat: null, time: 0 };
+  async function removeSeatCustomer(seatCode) {
+    const customer = assignedBySeat.get(seatCode);
+    if (!customer || !confirm(`移除 ${customer.name} 的座位吗？`)) return;
+    const data = await api(`/api/assignments/${customer.id}`, { method: "DELETE" });
+    state.customers = data.customers;
+    renderAssign();
+  }
   document.querySelectorAll("[data-seat]").forEach(seat => {
     seat.addEventListener("dragover", event => event.preventDefault());
     seat.addEventListener("drop", async event => {
@@ -734,11 +758,18 @@ function renderAssign() {
       }
     });
     seat.addEventListener("dblclick", async () => {
-      const customer = assignedBySeat.get(seat.dataset.seat);
-      if (!customer || !confirm(`移除 ${customer.name} 的座位吗？`)) return;
-      const data = await api(`/api/assignments/${customer.id}`, { method: "DELETE" });
-      state.customers = data.customers;
-      renderAssign();
+      await removeSeatCustomer(seat.dataset.seat);
+    });
+    seat.addEventListener("contextmenu", async event => {
+      if (!assignedBySeat.has(seat.dataset.seat)) return;
+      event.preventDefault();
+      const now = Date.now();
+      const isFastRepeat = lastRightClick.seat === seat.dataset.seat && now - lastRightClick.time < 520;
+      lastRightClick = { seat: seat.dataset.seat, time: now };
+      if (isFastRepeat) {
+        lastRightClick = { seat: null, time: 0 };
+        await removeSeatCustomer(seat.dataset.seat);
+      }
     });
   });
   document.getElementById("zoomIn").onclick = () => { state.zoom = Math.min(1.8, state.zoom + .1); renderAssign(); };
@@ -796,7 +827,7 @@ function enablePan() {
 
   const onMouseDown = event => {
     if (event.button !== 0) return;
-    if (event.target.closest(".floating-panel") || event.target.closest(".assign-toolbar")) return;
+    if (event.target.closest(".floating-panel") || event.target.closest(".assign-toolbar") || event.target.closest(".seat-guide")) return;
     pointer = { x: event.clientX, y: event.clientY };
     start = null;
     clearTimeout(panTimer);

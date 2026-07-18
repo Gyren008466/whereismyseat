@@ -908,11 +908,67 @@ th {
 }
 
 .seat-summary {
-  margin: 0 0 18px;
+  margin: 0 0 8px;
   text-align: center;
   color: rgba(255,255,255,.78);
   font-size: 13px;
   font-weight: 700;
+}
+
+.seat-guide {
+  width: max-content;
+  max-width: min(920px, calc(100vw - 180px));
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 18px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  color: rgba(255,255,255,.84);
+  font-size: 12px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.seat-guide.collapsed {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.seat-guide-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.seat-guide span {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.11);
+  white-space: nowrap;
+}
+
+.seat-guide b {
+  color: #fff;
+}
+
+.seat-guide button {
+  min-height: 24px;
+  padding: 0 9px;
+  border-color: rgba(255,255,255,.28);
+  background: rgba(255,255,255,.94);
+  color: #1f2937;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .seat-grid {
