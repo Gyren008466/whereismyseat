@@ -322,7 +322,7 @@ function renderLogin() {
         <div class="field"><label>账号</label><input name="username" autocomplete="username" required></div>
         <div class="field"><label>密码</label><input name="password" type="password" autocomplete="current-password" required></div>
         <div class="field"><button class="primary" style="width:100%">登录</button></div>
-        <p class="muted">默认本地账号：adminA/adminA123，adminB/adminB123。部署时请用环境变量修改密码。</p>
+        <p class="muted">为避免数据冲突，同一管理员账号仅限1人在线。若提示账号正在使用，请先沟通确认后再登录。</p>
       </form>
     </main>`;
   document.getElementById("loginForm").addEventListener("submit", async event => {
