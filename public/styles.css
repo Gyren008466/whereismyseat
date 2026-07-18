@@ -125,6 +125,18 @@ input, select {
   font-size: 18px;
 }
 
+.brand-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.brand-button:hover span {
+  color: var(--blue);
+}
+
 .top-actions {
   display: flex;
   align-items: center;

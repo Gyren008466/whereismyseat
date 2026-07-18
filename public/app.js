@@ -15,6 +15,7 @@ const state = {
   customers: [],
   chairBrush: "chair",
   chairPreview: false,
+  chairDirty: false,
   activeLetter: "A",
   colors: { ...defaultColors },
   importPreview: null,
@@ -126,7 +127,7 @@ function shell(content) {
   app.innerHTML = h`
     <div class="app-shell">
       <header class="topbar">
-        <div class="brand"><span>光启汇座席管理平台</span></div>
+        <button class="brand brand-button" id="brandHome" type="button"><span>光启汇座席管理平台</span></button>
         <div class="top-actions">
           <span class="muted">${esc(state.user.username)} · ${state.user.role === "super_admin" ? "最高权限" : "管理员"}</span>
           <button id="homeBtn">首页</button>
@@ -135,15 +136,56 @@ function shell(content) {
       </header>
       ${content}
     </div>`;
-  document.getElementById("homeBtn").onclick = async () => {
-    state.view = "home";
-    await loadStatus();
-    render();
-  };
+  document.getElementById("brandHome").onclick = goHomeSafely;
+  document.getElementById("homeBtn").onclick = goHomeSafely;
   document.getElementById("logoutBtn").onclick = async () => {
     await api("/api/logout", { method: "POST", body: "{}" });
     renderLogin();
   };
+}
+
+async function saveChairLayout() {
+  await api("/api/layout", { method: "PUT", body: JSON.stringify({ ...state.layout, colors: state.colors }) });
+  state.chairDirty = false;
+}
+
+function changedCustomerRows() {
+  if (state.view !== "import") return [];
+  return [...document.querySelectorAll("tr[data-id]")].filter(row => {
+    const customer = state.customers.find(item => String(item.id) === row.dataset.id);
+    if (!customer) return false;
+    return [...row.querySelectorAll("[data-edit]")].some(input => String(customer[input.dataset.edit] ?? "") !== input.value);
+  });
+}
+
+async function saveChangedCustomerRows(rows) {
+  let latestCustomers = state.customers;
+  for (const row of rows) {
+    const body = {};
+    row.querySelectorAll("[data-edit]").forEach(input => body[input.dataset.edit] = input.value);
+    const data = await api(`/api/customers/${row.dataset.id}`, { method: "PATCH", body: JSON.stringify(body) });
+    latestCustomers = data.customers;
+  }
+  state.customers = latestCustomers;
+}
+
+async function goHomeSafely() {
+  const customerRows = changedCustomerRows();
+  const shouldSaveChair = state.view === "chairs" && state.chairDirty;
+  if (shouldSaveChair || customerRows.length) {
+    toast("正在保存，请稍等");
+    try {
+      if (shouldSaveChair) await saveChairLayout();
+      if (customerRows.length) await saveChangedCustomerRows(customerRows);
+      toast("已保存");
+    } catch (error) {
+      toast(error.message || "保存失败");
+      return;
+    }
+  }
+  state.view = "home";
+  await loadStatus();
+  render();
 }
 
 function render() {
@@ -266,6 +308,7 @@ async function loadLayout() {
     cells: []
   };
   state.colors = { ...defaultColors, ...(state.layout.colors || {}) };
+  state.chairDirty = false;
 }
 
 function cellKey(row, col) {
@@ -366,6 +409,7 @@ function renderChairEditor() {
     for (const cell of state.layout.cells) {
       if (cell.letter === input.dataset.color) cell.color = input.value;
     }
+    state.chairDirty = true;
     renderChairEditor();
   });
   document.querySelectorAll(".grid-editor .cell").forEach(cellEl => cellEl.onclick = () => {
@@ -390,10 +434,11 @@ function renderChairEditor() {
       });
     }
     if (state.chairBrush === "aisle") state.layout.cells.push({ type: "aisle", row, col });
+    state.chairDirty = true;
     renderChairEditor();
   });
   document.getElementById("saveLayout").onclick = async () => {
-    await api("/api/layout", { method: "PUT", body: JSON.stringify({ ...state.layout, colors: state.colors }) });
+    await saveChairLayout();
     toast("椅子布局已保存");
     state.view = "home";
     await loadStatus();
