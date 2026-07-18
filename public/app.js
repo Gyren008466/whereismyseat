@@ -11,6 +11,7 @@ const APP_BASE_PATH = (() => {
   const marker = "/whereismyseat";
   return location.pathname === marker || location.pathname.startsWith(`${marker}/`) ? marker : "";
 })();
+const FIXED_CHECKIN_URL = "https://hellonico.xyz/whereismyseat/checkin";
 
 const state = {
   user: null,
@@ -1085,26 +1086,13 @@ function enablePan() {
 
 async function openQr() {
   state.view = "qr";
-  render();
-  try {
-    const data = await api("/api/checkin/link-info");
-    state.checkinLinkInfo = data;
-    state.checkinUrl = data.publicUrl || data.lanUrl || absoluteAppUrl("/checkin");
-    renderQr();
-  } catch (error) {
-    state.checkinLinkInfo = null;
-    state.checkinUrl = state.checkinUrl || absoluteAppUrl("/checkin");
-    renderQr();
-    toast(error.message || "二维码链接读取失败");
-  }
+  state.checkinUrl = FIXED_CHECKIN_URL;
+  renderQr();
 }
 
 function renderQr() {
-  const checkinUrl = state.checkinUrl || absoluteAppUrl("/checkin");
-  const qrSrc = withBasePath(`/api/checkin/qr.svg?target=${encodeURIComponent(checkinUrl)}`);
-  const isLocalhostUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(checkinUrl);
-  const isLanUrl = /^http:\/\/(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(checkinUrl);
-  const lanUrls = state.checkinLinkInfo?.lanUrls || (state.checkinLinkInfo?.lanUrl ? [state.checkinLinkInfo.lanUrl] : []);
+  const checkinUrl = FIXED_CHECKIN_URL;
+  const qrSrc = withBasePath("/assets/checkin-qr.png");
   shell(h`
     <main class="page">
       <section class="qr-area">
@@ -1112,30 +1100,15 @@ function renderQr() {
         <div class="panel">
           <h2>生成签到二维码</h2>
           <p class="muted">这是固定二维码。客户座位变化时，二维码不用重新生成，扫码页会读取最新数据库。</p>
-          <div class="notice">正式使用请确认签到链接为 https://hellonico.xyz/whereismyseat/checkin，微信扫码后会读取服务器最新数据。</div>
-          ${isLocalhostUrl ? `<div class="notice danger-notice">当前二维码是 localhost 链接，微信在手机上无法打开。请换成局域网 IP 链接，格式如：http://电脑IP:3000/checkin。</div>` : ""}
-          ${isLanUrl ? `<div class="notice danger-notice">当前二维码是内网调试链接，现场客户手机通常无法打开。请改用正式 HTTPS 域名链接后刷新二维码。</div>` : ""}
-          <div class="field"><label>签到链接</label><input id="checkinUrlInput" value="${esc(checkinUrl)}"></div>
-          ${lanUrls.length ? `<div class="qr-candidates">
-            <span>局域网调试备用：</span>
-            ${lanUrls.map(url => `<button class="secondary" data-qr-url="${esc(url)}">${esc(url)}</button>`).join("")}
-          </div>` : `<p class="muted">没有自动识别到电脑局域网 IP。请在 Windows 网络设置里查看 IPv4 地址，手动填入 http://电脑IP:3000/checkin 后刷新二维码。</p>`}
-          <button id="refreshQr">按当前链接刷新二维码</button>
+          <div class="notice">二维码已固定为正式签到链接，不支持修改；扫码页会读取服务器最新数据。</div>
+          <div class="field"><label>签到链接</label><div class="locked-link">${esc(checkinUrl)}</div></div>
           <button id="copyCheckinUrl">复制链接</button>
-          <a href="${qrSrc}" target="_blank"><button>打开二维码 SVG</button></a>
+          <a href="${qrSrc}" target="_blank"><button>打开二维码图片</button></a>
         </div>
       </section>
     </main>`);
-  document.getElementById("refreshQr").onclick = () => {
-    state.checkinUrl = document.getElementById("checkinUrlInput").value.trim();
-    renderQr();
-  };
-  document.querySelectorAll("[data-qr-url]").forEach(button => button.onclick = () => {
-    state.checkinUrl = button.dataset.qrUrl;
-    renderQr();
-  });
   document.getElementById("copyCheckinUrl").onclick = () => {
-    navigator.clipboard.writeText(document.getElementById("checkinUrlInput").value.trim()).then(() => toast("已复制"));
+    navigator.clipboard.writeText(checkinUrl).then(() => toast("已复制"));
   };
 }
 
