@@ -1165,14 +1165,14 @@ th {
 
 .qr-area {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 480px 1fr;
   gap: 16px;
 }
 
 .qr-box {
   display: grid;
   place-items: center;
-  min-height: 400px;
+  min-height: 460px;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 10px;

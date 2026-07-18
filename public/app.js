@@ -1108,7 +1108,7 @@ function renderQr() {
   shell(h`
     <main class="page">
       <section class="qr-area">
-        <div class="qr-box"><img src="${qrSrc}" width="360" height="360" alt="签到二维码"></div>
+        <div class="qr-box"><img src="${qrSrc}" width="420" height="420" alt="签到二维码"></div>
         <div class="panel">
           <h2>生成签到二维码</h2>
           <p class="muted">这是固定二维码。客户座位变化时，二维码不用重新生成，扫码页会读取最新数据库。</p>

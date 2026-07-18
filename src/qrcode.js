@@ -1,9 +1,9 @@
-// Minimal QR generator for byte-mode, version 4, error correction L.
-// Version 4-L fits short fixed check-in URLs and keeps the implementation small.
-const VERSION = 4;
-const SIZE = 33;
-const DATA_CODEWORDS = 80;
-const ECC_CODEWORDS = 20;
+// Minimal QR generator for byte-mode, version 3, error correction L.
+// Version 3-L keeps the fixed check-in URL less dense and easier to scan from screens.
+const VERSION = 3;
+const SIZE = 29;
+const DATA_CODEWORDS = 55;
+const ECC_CODEWORDS = 15;
 
 const EXP = new Array(512);
 const LOG = new Array(256);
@@ -63,7 +63,7 @@ function appendBits(bits, value, length) {
 
 function encodeData(text) {
   const bytes = Array.from(Buffer.from(text, "utf8"));
-  if (bytes.length > 78) throw new Error("签到链接过长，二维码版本需要升级");
+  if (bytes.length > DATA_CODEWORDS - 2) throw new Error("签到链接过长，二维码版本需要升级");
   const bits = [];
   appendBits(bits, 0b0100, 4);
   appendBits(bits, bytes.length, 8);
@@ -117,7 +117,7 @@ function setupPatterns(matrix, reserved) {
     set(matrix, reserved, 6, i, i % 2 === 0);
     set(matrix, reserved, i, 6, i % 2 === 0);
   }
-  alignment(matrix, reserved, 26, 26);
+  alignment(matrix, reserved, SIZE - 7, SIZE - 7);
   set(matrix, reserved, 4 * VERSION + 9, 8, true);
   for (let i = 0; i < 9; i++) {
     if (i !== 6) {
@@ -178,7 +178,7 @@ function placeData(matrix, reserved, codewords, mask) {
   }
 }
 
-function qrSvg(text, scale = 8, margin = 4) {
+function qrSvg(text, scale = 12, margin = 8) {
   const data = encodeData(text);
   const codewords = data.concat(reedSolomon(data, ECC_CODEWORDS));
   const matrix = makeMatrix();
@@ -194,7 +194,7 @@ function qrSvg(text, scale = 8, margin = 4) {
       if (matrix[r][c]) rects += `<rect x="${(c + margin) * scale}" y="${(r + margin) * scale}" width="${scale}" height="${scale}"/>`;
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${full * scale} ${full * scale}" width="${full * scale}" height="${full * scale}"><rect width="100%" height="100%" fill="#fff"/><g fill="#111827">${rects}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${full * scale} ${full * scale}" width="${full * scale}" height="${full * scale}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">${rects}</g></svg>`;
 }
 
 module.exports = { qrSvg };
