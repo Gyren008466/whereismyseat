@@ -62,6 +62,36 @@ function esc(value) {
   })[char]);
 }
 
+function customerDuplicateKey(customer) {
+  return [
+    String(customer.name || "").trim(),
+    String(customer.phoneTail || "").trim(),
+    String(customer.manager || "").trim()
+  ].join("|||");
+}
+
+function customerDuplicateInfo(customers) {
+  const groups = new Map();
+  customers.forEach((customer, index) => {
+    const key = customerDuplicateKey(customer);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ customer, index });
+  });
+
+  const duplicateIds = new Set();
+  const duplicateIndexes = new Set();
+  let extraCount = 0;
+  for (const group of groups.values()) {
+    if (group.length <= 1) continue;
+    extraCount += group.length - 1;
+    group.forEach(({ customer, index }) => {
+      if (customer.id != null) duplicateIds.add(String(customer.id));
+      duplicateIndexes.add(index);
+    });
+  }
+  return { extraCount, duplicateIds, duplicateIndexes };
+}
+
 async function init() {
   try {
     const data = await api("/api/me");
@@ -453,6 +483,7 @@ async function loadCustomers() {
 
 function renderImport() {
   const query = (document.getElementById("customerSearch")?.value || "").trim();
+  const duplicateInfo = customerDuplicateInfo(state.customers);
   const rows = state.customers.filter(c => !query || `${c.name}${c.phoneTail}${c.manager}`.includes(query));
   shell(h`
     <main class="page">
@@ -472,14 +503,14 @@ function renderImport() {
         </div>
         <div class="panel">
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
-            <h2>客户名单</h2>
+            <h2>客户名单 ${duplicateInfo.extraCount ? `<span class="duplicate-badge">（有${duplicateInfo.extraCount}个重复客户，请检查）</span>` : ""}</h2>
             <a href="/api/exports/checkins.csv"><button>导出签到情况</button></a>
           </div>
           <input id="customerSearch" placeholder="搜索姓名、尾号、客户经理" value="${esc(query)}">
           <table style="margin-top:10px">
             <thead><tr><th>序号</th><th>客户姓名</th><th>尾号</th><th>客户经理</th><th>签到</th><th>座位</th><th>操作</th></tr></thead>
             <tbody>
-              ${rows.map((c, index) => h`<tr data-id="${c.id}">
+              ${rows.map((c, index) => h`<tr data-id="${c.id}" class="${duplicateInfo.duplicateIds.has(String(c.id)) ? "duplicate-customer-row" : ""}">
                 <td class="row-index">${esc(c.sortOrder || index + 1)}</td>
                 <td><input data-edit="name" value="${esc(c.name)}"></td>
                 <td><input data-edit="phoneTail" value="${esc(c.phoneTail)}" maxlength="4"></td>
@@ -520,10 +551,12 @@ async function previewUpload() {
     const result = await api("/api/customers/preview", { method: "POST", body: JSON.stringify(payload) });
     state.importPreview = result.customers;
     const c = result.comparison;
+    const duplicateInfo = customerDuplicateInfo(result.customers);
     const box = document.getElementById("previewBox");
     box.innerHTML = h`<div class="notice">
       ${c.previousTime ? `对比上次上传的名单（${c.previousTime}），` : "首次上传，"}
       ${c.unchanged ? "本次上传与上次名单一致。" : `本次上传新增了${c.added.length}个客户名单：${c.added.map(x => esc(x.name)).join("、") || "无"}；删除了${c.removed.length}个客户名单：${c.removed.map(x => esc(x.name)).join("、") || "无"}。`}
+      ${duplicateInfo.extraCount ? `<div class="duplicate-preview-alert">本次上传有${duplicateInfo.extraCount}个重复客户，请检查。</div>` : ""}
       请确认。
       <div style="margin-top:10px"><button class="primary" id="commitImport">确认更新本次数据</button></div>
     </div>`;

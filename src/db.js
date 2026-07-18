@@ -282,7 +282,12 @@ function replaceCustomers(incoming) {
   const normalized = incoming.map(normalizeCustomer);
   tx(() => {
     const oldList = listCustomers();
-    const oldByIdentity = new Map(oldList.map(c => [identity(c), c]));
+    const oldByIdentity = new Map();
+    for (const customer of oldList) {
+      const key = identity(customer);
+      if (!oldByIdentity.has(key)) oldByIdentity.set(key, []);
+      oldByIdentity.get(key).push(customer);
+    }
     const keepIds = [];
     const now = nowIso();
     const insert = db.prepare(`
@@ -291,7 +296,7 @@ function replaceCustomers(incoming) {
     `);
     normalized.forEach((customer, index) => {
       const sortOrder = index + 1;
-      const old = oldByIdentity.get(identity(customer));
+      const old = oldByIdentity.get(identity(customer))?.shift();
       if (old) {
         keepIds.push(old.id);
         db.prepare("UPDATE customers SET active = 1, source = 'import', sort_order = ?, updated_at = ? WHERE id = ?").run(sortOrder, now, old.id);
