@@ -738,6 +738,68 @@ table {
   background: #fff;
 }
 
+.import-customer-table {
+  table-layout: fixed;
+  margin-top: 10px;
+}
+
+.import-customer-table .col-index {
+  width: 62px;
+}
+
+.import-customer-table .col-name {
+  width: 200px;
+}
+
+.import-customer-table .col-phone {
+  width: 150px;
+}
+
+.import-customer-table .col-manager {
+  width: 180px;
+}
+
+.import-customer-table .col-checkin {
+  width: 86px;
+}
+
+.import-customer-table .col-seat {
+  width: 72px;
+}
+
+.import-customer-table .col-action {
+  width: 150px;
+}
+
+.import-customer-table th,
+.import-customer-table td {
+  white-space: nowrap;
+}
+
+.import-customer-table input[data-edit="name"] {
+  max-width: 168px;
+}
+
+.import-customer-table input[data-edit="phoneTail"] {
+  max-width: 128px;
+}
+
+.import-customer-table input[data-edit="manager"] {
+  max-width: 150px;
+}
+
+.table-actions {
+  white-space: nowrap;
+}
+
+.table-actions button {
+  padding: 0 11px;
+}
+
+.table-actions button + button {
+  margin-left: 6px;
+}
+
 th, td {
   border-bottom: 1px solid var(--line);
   padding: 9px;
@@ -794,6 +856,7 @@ th {
 .status {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   min-height: 22px;
   padding: 0 8px;
   border-radius: 999px;
@@ -867,6 +930,13 @@ th {
   display: flex;
   gap: 8px;
   cursor: default;
+}
+
+.assign-toolbar .snapshot-button {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 800;
 }
 
 .floating-panel {

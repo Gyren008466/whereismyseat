@@ -93,6 +93,109 @@ function customerDuplicateInfo(customers) {
   return { extraCount, duplicateIds, duplicateIndexes };
 }
 
+function snapshotFilename(date = new Date()) {
+  const pad = value => String(value).padStart(2, "0");
+  const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}：${pad(date.getMinutes())}`;
+  return `光启汇南京站排座_${stamp}.png`;
+}
+
+function collectSnapshotCss() {
+  return [...document.styleSheets].map(sheet => {
+    try {
+      return [...sheet.cssRules].map(rule => rule.cssText).join("\n");
+    } catch {
+      return "";
+    }
+  }).join("\n");
+}
+
+function canvasToBlob(canvas) {
+  return new Promise(resolve => canvas.toBlob(resolve, "image/png", 1));
+}
+
+async function prepareBlobSaver(filename) {
+  if (window.showSaveFilePicker) {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: filename,
+      types: [{ description: "PNG 图片", accept: { "image/png": [".png"] } }]
+    });
+    return async blob => {
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    };
+  }
+  return async blob => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+}
+
+async function generateAssignmentSnapshot() {
+  const map = document.getElementById("seatMap");
+  if (!map) {
+    toast("当前没有可生成的座位画布");
+    return;
+  }
+
+  const filename = snapshotFilename();
+  let saveSnapshot;
+  try {
+    saveSnapshot = await prepareBlobSaver(filename);
+  } catch (error) {
+    toast(error.name === "AbortError" ? "已取消保存" : error.message || "无法打开保存窗口");
+    return;
+  }
+
+  const clone = map.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.classList.add("snapshot-seat-map");
+  clone.style.transform = "none";
+  clone.style.position = "relative";
+  clone.style.left = "auto";
+  clone.style.top = "auto";
+  clone.style.transition = "none";
+
+  const padding = 48;
+  const width = Math.ceil((map.offsetWidth || map.scrollWidth) + padding * 2);
+  const height = Math.ceil((map.offsetHeight || map.scrollHeight) + padding * 2);
+  const css = `${collectSnapshotCss()}
+    .snapshot-export { width:${width}px; min-height:${height}px; box-sizing:border-box; padding:${padding}px; background:#2f3136; font-family:Arial, "Microsoft YaHei", sans-serif; }
+    .snapshot-export .seat-map { position:relative !important; left:auto !important; top:auto !important; transform:none !important; transition:none !important; margin:0 auto !important; }
+    .snapshot-export .seat-guide { display:none !important; }
+  `;
+  const html = `<div xmlns="http://www.w3.org/1999/xhtml" class="snapshot-export"><style>${css}</style>${clone.outerHTML}</div>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${html}</foreignObject></svg>`;
+  const img = new Image();
+  const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = svgUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#2f3136";
+    context.fillRect(0, 0, width, height);
+    context.drawImage(img, 0, 0);
+    const blob = await canvasToBlob(canvas);
+    if (!blob) throw new Error("生成图片失败");
+    await saveSnapshot(blob);
+    toast("快照已生成");
+  } catch (error) {
+    toast(error.message || "生成快照失败");
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
+}
+
 async function init() {
   try {
     const data = await api("/api/me");
@@ -497,9 +600,9 @@ function renderImport() {
           <button class="primary" id="previewUpload" style="margin-top:10px;width:100%">上传并比对</button>
           <div id="previewBox"></div>
           <h2 style="margin-top:18px">手动新增</h2>
-          <input id="newName" placeholder="客户姓名" style="margin-bottom:8px">
+          <input id="newName" placeholder="客户姓名" maxlength="6" style="margin-bottom:8px">
           <input id="newPhone" placeholder="手机尾号后四位" maxlength="4" style="margin-bottom:8px">
-          <input id="newManager" placeholder="客户经理名字" style="margin-bottom:8px">
+          <input id="newManager" placeholder="客户经理名字" maxlength="4" style="margin-bottom:8px">
           <button id="addCustomer">新增客户</button>
         </div>
         <div class="panel">
@@ -508,17 +611,26 @@ function renderImport() {
             <a href="/api/exports/checkins.csv"><button>导出签到情况</button></a>
           </div>
           <input id="customerSearch" placeholder="搜索姓名、尾号、客户经理" value="${esc(query)}">
-          <table style="margin-top:10px">
+          <table class="import-customer-table">
+            <colgroup>
+              <col class="col-index">
+              <col class="col-name">
+              <col class="col-phone">
+              <col class="col-manager">
+              <col class="col-checkin">
+              <col class="col-seat">
+              <col class="col-action">
+            </colgroup>
             <thead><tr><th>序号</th><th>客户姓名</th><th>尾号</th><th>客户经理</th><th>签到</th><th>座位</th><th>操作</th></tr></thead>
             <tbody>
               ${rows.map((c, index) => h`<tr data-id="${c.id}" class="${duplicateInfo.duplicateIds.has(String(c.id)) ? "duplicate-customer-row" : ""}">
                 <td class="row-index">${esc(c.sortOrder || index + 1)}</td>
-                <td><input data-edit="name" value="${esc(c.name)}"></td>
+                <td><input data-edit="name" value="${esc(c.name)}" maxlength="6" title="${esc(c.name)}"></td>
                 <td><input data-edit="phoneTail" value="${esc(c.phoneTail)}" maxlength="4"></td>
-                <td><input data-edit="manager" value="${esc(c.manager)}"></td>
+                <td><input data-edit="manager" value="${esc(c.manager)}" maxlength="4" title="${esc(c.manager)}"></td>
                 <td><span class="status ${c.checkedInAt ? "done" : ""}">${c.checkedInAt ? "已签到" : "未签到"}</span></td>
                 <td>${esc(c.seatCode || "未排")}</td>
-                <td><button data-save="${c.id}">保存</button><button class="danger" data-delete="${c.id}">删除</button></td>
+                <td class="table-actions"><button data-save="${c.id}">保存</button><button class="danger" data-delete="${c.id}">删除</button></td>
               </tr>`).join("")}
             </tbody>
           </table>
@@ -667,7 +779,7 @@ function renderAssign() {
       </aside>
       <main class="assign-canvas" id="assignCanvas">
         <div class="assign-toolbar">
-          <button id="zoomOut">-</button><button id="zoomIn">+</button><button id="resetView">居中</button><span class="status">已保存</span>
+          <button id="zoomOut">-</button><button id="zoomIn">+</button><button id="resetView">居中</button><span class="status">已保存</span><button id="snapshotAssign" class="snapshot-button">生成快照</button>
         </div>
         ${state.selectedManager ? h`<div class="floating-panel">
           <h2>${panelTitle}</h2>
@@ -785,6 +897,7 @@ function renderAssign() {
   document.getElementById("zoomIn").onclick = () => { state.zoom = Math.min(1.8, state.zoom + .1); renderAssign(); };
   document.getElementById("zoomOut").onclick = () => { state.zoom = Math.max(.35, state.zoom - .1); renderAssign(); };
   document.getElementById("resetView").onclick = centerAssignCanvas;
+  document.getElementById("snapshotAssign").onclick = generateAssignmentSnapshot;
   enablePan();
 }
 
