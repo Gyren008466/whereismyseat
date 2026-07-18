@@ -553,15 +553,25 @@ async function previewUpload() {
     state.importPreview = result.customers;
     const c = result.comparison;
     const duplicateInfo = customerDuplicateInfo(result.customers);
+    const largeRemoval = c.removed.length > 10;
     const box = document.getElementById("previewBox");
     box.innerHTML = h`<div class="notice">
-      ${c.previousTime ? `对比上次上传的名单（${c.previousTime}），` : "首次上传，"}
-      ${c.unchanged ? "本次上传与上次名单一致。" : `本次上传新增了${c.added.length}个客户名单：${c.added.map(x => esc(x.name)).join("、") || "无"}；删除了${c.removed.length}个客户名单：${c.removed.map(x => esc(x.name)).join("、") || "无"}。`}
+      <div>${c.previousTime ? `对比上次上传的名单（${c.previousTime}），` : "首次上传，"}</div>
+      ${c.unchanged
+        ? `<div>本次上传与上次名单一致。</div>`
+        : `<div>本次上传新增了${c.added.length}个客户名单：${c.added.map(x => esc(x.name)).join("、") || "无"}。</div>
+          <div class="import-removed-line">删除了${c.removed.length}个客户名单：${c.removed.map(x => esc(x.name)).join("、") || "无"}。</div>`}
       ${duplicateInfo.extraCount ? `<div class="duplicate-preview-alert">本次上传有${duplicateInfo.extraCount}个重复客户，请检查。</div>` : ""}
+      ${largeRemoval ? `<label class="import-risk-confirm"><input id="largeRemovalConfirm" type="checkbox"> 本次删除超过10个客户，我已核对删除名单无误</label>` : ""}
       请确认。
       <div style="margin-top:10px"><button class="primary" id="commitImport">确认更新本次数据</button></div>
     </div>`;
     document.getElementById("commitImport").onclick = async () => {
+      if (largeRemoval && !document.getElementById("largeRemovalConfirm")?.checked) {
+        toast("删除超过10个客户，请先勾选确认");
+        return;
+      }
+      if (largeRemoval && !confirm(`本次上传将删除 ${c.removed.length} 个客户名单，确认继续更新吗？`)) return;
       const data = await api("/api/customers/commit", { method: "POST", body: JSON.stringify({ customers: state.importPreview }) });
       state.customers = data.customers;
       toast("名单已更新");
