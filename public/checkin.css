@@ -13,7 +13,7 @@ body {
   color: #fff;
   background:
     linear-gradient(180deg, rgba(4,13,45,.08), rgba(4,12,40,.52)),
-    url("/assets/checkin-bg.png") center top / cover no-repeat;
+    url("assets/checkin-bg.png") center top / cover no-repeat;
   overflow-x: hidden;
 }
 

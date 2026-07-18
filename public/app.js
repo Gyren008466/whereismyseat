@@ -7,6 +7,10 @@ const defaultColors = {
   F: "#0891b2", G: "#7c3aed", H: "#65a30d", I: "#475569", J: "#e11d48"
 };
 const UNASSIGNED_VIEW = "__unassigned__";
+const APP_BASE_PATH = (() => {
+  const marker = "/whereismyseat";
+  return location.pathname === marker || location.pathname.startsWith(`${marker}/`) ? marker : "";
+})();
 
 const state = {
   user: null,
@@ -36,8 +40,18 @@ function toast(message) {
   toastEl.timer = setTimeout(() => toastEl.hidden = true, 2600);
 }
 
+function withBasePath(path) {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${APP_BASE_PATH}${normalized}`;
+}
+
+function absoluteAppUrl(path) {
+  return `${location.origin}${withBasePath(path)}`;
+}
+
 async function api(url, options = {}) {
-  const response = await fetch(url, {
+  const requestUrl = /^https?:\/\//.test(url) ? url : withBasePath(url);
+  const response = await fetch(requestUrl, {
     headers: { "content-type": "application/json", ...(options.headers || {}) },
     credentials: "same-origin",
     ...options
@@ -455,7 +469,7 @@ function renderHome() {
       </section>
       <section class="tool-strip">
         <button data-open="qr">生成签到二维码</button>
-        <a href="/api/exports/signin.docx"><button>生成签到表</button></a>
+          <a href="${withBasePath("/api/exports/signin.docx")}"><button>生成签到表</button></a>
       </section>
       <section class="home-dashboard">
         <article class="dashboard-card capacity-card">
@@ -681,7 +695,7 @@ function renderImport() {
       <section class="import-layout">
         <div class="panel">
           <h2>导入客户名单</h2>
-          <a href="/api/customers/template"><button>下载 CSV 模板</button></a>
+          <a href="${withBasePath("/api/customers/template")}"><button>下载 CSV 模板</button></a>
           <div class="notice">客户经理代报名时，请填写客户本人手机尾号后四位，勿填客户经理手机号。</div>
           <input id="uploadFile" type="file" accept=".csv,.xlsx">
           <button class="primary" id="previewUpload" style="margin-top:10px;width:100%">上传并比对</button>
@@ -695,7 +709,7 @@ function renderImport() {
         <div class="panel">
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
             <h2>客户名单 ${duplicateInfo.extraCount ? `<span class="duplicate-badge">（有${duplicateInfo.extraCount}个重复客户，请检查）</span>` : ""}</h2>
-            <a href="/api/exports/checkins.csv"><button>导出签到情况</button></a>
+            <a href="${withBasePath("/api/exports/checkins.csv")}"><button>导出签到情况</button></a>
           </div>
           <input id="customerSearch" placeholder="搜索姓名、尾号、客户经理" value="${esc(query)}">
           <table class="import-customer-table">
@@ -1075,19 +1089,19 @@ async function openQr() {
   try {
     const data = await api("/api/checkin/link-info");
     state.checkinLinkInfo = data;
-    state.checkinUrl = data.lanUrl || data.publicUrl || `${location.origin}/checkin`;
+    state.checkinUrl = data.lanUrl || data.publicUrl || absoluteAppUrl("/checkin");
     renderQr();
   } catch (error) {
     state.checkinLinkInfo = null;
-    state.checkinUrl = state.checkinUrl || `${location.origin}/checkin`;
+    state.checkinUrl = state.checkinUrl || absoluteAppUrl("/checkin");
     renderQr();
     toast(error.message || "二维码链接读取失败");
   }
 }
 
 function renderQr() {
-  const checkinUrl = state.checkinUrl || `${location.origin}/checkin`;
-  const qrSrc = `/api/checkin/qr.svg?target=${encodeURIComponent(checkinUrl)}`;
+  const checkinUrl = state.checkinUrl || absoluteAppUrl("/checkin");
+  const qrSrc = withBasePath(`/api/checkin/qr.svg?target=${encodeURIComponent(checkinUrl)}`);
   const isLocalhostUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(checkinUrl);
   const lanUrls = state.checkinLinkInfo?.lanUrls || (state.checkinLinkInfo?.lanUrl ? [state.checkinLinkInfo.lanUrl] : []);
   shell(h`

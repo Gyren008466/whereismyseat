@@ -1,4 +1,8 @@
 const app = document.getElementById("checkinApp");
+const APP_BASE_PATH = (() => {
+  const marker = "/whereismyseat";
+  return location.pathname === marker || location.pathname.startsWith(`${marker}/`) ? marker : "";
+})();
 let selected = null;
 
 function esc(value) {
@@ -8,7 +12,8 @@ function esc(value) {
 }
 
 async function api(url, options = {}) {
-  const response = await fetch(url, {
+  const requestUrl = /^https?:\/\//.test(url) ? url : `${APP_BASE_PATH}${url.startsWith("/") ? url : `/${url}`}`;
+  const response = await fetch(requestUrl, {
     headers: { "content-type": "application/json", ...(options.headers || {}) },
     ...options
   });

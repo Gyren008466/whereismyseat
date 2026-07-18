@@ -11,6 +11,22 @@ const { checkinCsv, signInDoc } = require("./exports");
 const store = require("./db");
 
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
+const APP_BASE_PATH = normalizeAppBasePath(process.env.APP_BASE_PATH || "/whereismyseat");
+
+function normalizeAppBasePath(value) {
+  const normalized = String(value || "").trim().replace(/^\/?/, "/").replace(/\/+$/, "");
+  return normalized === "/" ? "" : normalized;
+}
+
+function matchedAppBasePath(pathname) {
+  if (!APP_BASE_PATH) return "";
+  return pathname === APP_BASE_PATH || pathname.startsWith(`${APP_BASE_PATH}/`) ? APP_BASE_PATH : "";
+}
+
+function stripAppBasePath(pathname, appBasePath) {
+  if (!appBasePath) return pathname;
+  return pathname.slice(appBasePath.length) || "/";
+}
 
 function parseCookies(req) {
   const header = req.headers.cookie || "";
@@ -65,16 +81,16 @@ function requireSuperAdmin(req, res) {
 function publicBaseUrl(req) {
   if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/$/, "");
   const proto = req.headers["x-forwarded-proto"] || "http";
-  return `${proto}://${req.headers.host}`;
+  return `${proto}://${req.headers.host}${req.appBasePath || ""}`;
 }
 
-function localLanBaseUrls() {
+function localLanBaseUrls(appBasePath = "") {
   const networks = os.networkInterfaces();
   const urls = [];
   for (const entries of Object.values(networks)) {
     for (const entry of entries || []) {
       if (entry.family === "IPv4" && !entry.internal && /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(entry.address)) {
-        urls.push(`http://${entry.address}:${PORT}`);
+        urls.push(`http://${entry.address}:${PORT}${appBasePath}`);
       }
     }
   }
@@ -323,7 +339,7 @@ async function routeApi(req, res, url) {
       const user = requireUser(req, res);
       if (!user) return;
       const publicUrl = `${publicBaseUrl(req)}/checkin`;
-      const lanBases = localLanBaseUrls();
+      const lanBases = localLanBaseUrls(req.appBasePath || "");
       json(res, 200, {
         publicUrl,
         lanUrl: lanBases[0] ? `${lanBases[0]}/checkin` : null,
@@ -372,7 +388,8 @@ function serveStatic(req, res, url) {
       ".html": "text/html; charset=utf-8",
       ".css": "text/css; charset=utf-8",
       ".js": "text/javascript; charset=utf-8",
-      ".svg": "image/svg+xml; charset=utf-8"
+      ".svg": "image/svg+xml; charset=utf-8",
+      ".png": "image/png"
     };
     res.writeHead(200, { "content-type": types[ext] || "application/octet-stream" });
     res.end(data);
@@ -381,6 +398,13 @@ function serveStatic(req, res, url) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+  if (APP_BASE_PATH && url.pathname === APP_BASE_PATH) {
+    res.writeHead(308, { location: `${APP_BASE_PATH}/${url.search}` });
+    res.end();
+    return;
+  }
+  req.appBasePath = matchedAppBasePath(url.pathname);
+  url.pathname = stripAppBasePath(url.pathname, req.appBasePath);
   if (url.pathname.startsWith("/api/")) {
     routeApi(req, res, url);
     return;
