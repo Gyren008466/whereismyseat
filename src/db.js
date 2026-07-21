@@ -270,7 +270,8 @@ function listCustomers() {
 
 function normalizeCustomer(customer) {
   const name = String(customer.name || "").trim();
-  const phoneTail = String(customer.phoneTail || customer.phone_tail || "").trim();
+  const rawPhoneTail = String(customer.phoneTail || customer.phone_tail || "").trim();
+  const phoneTail = /^\d{1,3}$/.test(rawPhoneTail) ? rawPhoneTail.padStart(4, "0") : rawPhoneTail;
   const manager = String(customer.manager || "").trim();
   if (!name) throw new Error("客户姓名不能为空");
   if (!/^\d{4}$/.test(phoneTail)) throw new Error(`${name} 的手机尾号必须是4位数字`);
