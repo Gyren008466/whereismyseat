@@ -237,7 +237,7 @@ async function routeApi(req, res, url) {
       const user = requireAdmin(req, res);
       if (!user) return;
       const body = await readJson(req);
-      const parsed = parseUpload(body).map(customer => ({
+      const parsed = parseUpload(body).map(customer => store.normalizeCustomer({
         name: String(customer.name || "").trim(),
         phoneTail: String(customer.phoneTail || "").trim(),
         manager: String(customer.manager || "").trim()

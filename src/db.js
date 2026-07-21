@@ -464,6 +464,7 @@ module.exports = {
   getLayout,
   saveLayout,
   listCustomers,
+  normalizeCustomer,
   compareCustomers,
   replaceCustomers,
   addCustomer,

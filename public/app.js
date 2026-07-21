@@ -887,15 +887,20 @@ async function previewUpload() {
       <div style="margin-top:10px"><button class="primary" id="commitImport">确认更新本次数据</button></div>
     </div>`;
     document.getElementById("commitImport").onclick = async () => {
-      if (largeRemoval && !document.getElementById("largeRemovalConfirm")?.checked) {
-        toast("删除超过10个客户，请先勾选确认");
-        return;
+      try {
+        if (largeRemoval && !document.getElementById("largeRemovalConfirm")?.checked) {
+          toast("删除超过10个客户，请先勾选确认");
+          return;
+        }
+        if (largeRemoval && !confirm(`本次上传将删除 ${c.removed.length} 个客户名单，确认继续更新吗？`)) return;
+        await api("/api/customers/commit", { method: "POST", body: JSON.stringify({ customers: state.importPreview }) });
+        await loadCustomers();
+        state.importPreview = null;
+        toast(`名单已更新，共${state.customers.length}人`);
+        renderImport();
+      } catch (error) {
+        toast(error.message);
       }
-      if (largeRemoval && !confirm(`本次上传将删除 ${c.removed.length} 个客户名单，确认继续更新吗？`)) return;
-      const data = await api("/api/customers/commit", { method: "POST", body: JSON.stringify({ customers: state.importPreview }) });
-      state.customers = data.customers;
-      toast("名单已更新");
-      renderImport();
     };
   } catch (error) {
     toast(error.message);
