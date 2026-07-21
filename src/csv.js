@@ -106,12 +106,17 @@ function parseXlsx(base64) {
   fs.writeFileSync(input, Buffer.from(base64, "base64"));
   fs.writeFileSync(script, `
 import json, sys
-from openpyxl import load_workbook
+import posixpath
+import re
+import zipfile
+import xml.etree.ElementTree as ET
+
 aliases = {
     "name": ["客户姓名", "姓名", "客户名字"],
     "phoneTail": ["手机尾号后四位数（切勿上传完整手机号）", "手机尾号后四位数", "手机尾号后4位", "手机号后四位", "手机尾号", "尾号"],
     "manager": ["客户经理名字", "客户经理", "客户经理姓名"],
 }
+
 def normalize(value):
     text = "" if value is None else str(value)
     text = text.replace("\\ufeff", "")
@@ -131,11 +136,116 @@ def find_indexes(headers):
     if result["manager"] == -1:
         raise ValueError("缺少表头：客户经理名字")
     return result
-wb = load_workbook(sys.argv[1], data_only=True)
-ws = wb.active
-rows = list(ws.iter_rows(values_only=True))
-if not rows:
+
+def local_name(tag):
+    return tag.rsplit("}", 1)[-1]
+
+def text_content(element):
+    return "".join(element.itertext())
+
+def read_xml(zf, name):
+    return ET.fromstring(zf.read(name))
+
+def rels_path_for(part_name):
+    directory, filename = posixpath.split(part_name)
+    return posixpath.join(directory, "_rels", filename + ".rels")
+
+def resolve_target(source_part, target):
+    if target.startswith("/"):
+        return target.lstrip("/")
+    return posixpath.normpath(posixpath.join(posixpath.dirname(source_part), target))
+
+def relationship_targets(zf, rels_name):
+    rels = {}
+    try:
+        root = read_xml(zf, rels_name)
+    except KeyError:
+        return rels
+    for rel in root:
+        if local_name(rel.tag) == "Relationship":
+            rels[rel.attrib.get("Id")] = rel.attrib.get("Target", "")
+    return rels
+
+def first_sheet_path(zf):
+    workbook_path = "xl/workbook.xml"
+    workbook = read_xml(zf, workbook_path)
+    rels = relationship_targets(zf, rels_path_for(workbook_path))
+    for element in workbook.iter():
+        if local_name(element.tag) == "sheet":
+            rel_id = element.attrib.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+            target = rels.get(rel_id)
+            if target:
+                return resolve_target(workbook_path, target)
+    return "xl/worksheets/sheet1.xml"
+
+def shared_strings(zf):
+    try:
+        root = read_xml(zf, "xl/sharedStrings.xml")
+    except KeyError:
+        return []
+    values = []
+    for item in root:
+        if local_name(item.tag) == "si":
+            values.append(text_content(item))
+    return values
+
+def cell_column_index(cell_ref, fallback):
+    match = re.match(r"([A-Z]+)", cell_ref or "")
+    if not match:
+        return fallback
+    index = 0
+    for char in match.group(1):
+        index = index * 26 + ord(char) - ord("A") + 1
+    return index - 1
+
+def format_cell_value(value):
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if re.fullmatch(r"-?\\d+\\.0+", text):
+        return text.split(".", 1)[0]
+    return text
+
+def cell_value(cell, shared):
+    cell_type = cell.attrib.get("t")
+    value_element = next((child for child in cell if local_name(child.tag) == "v"), None)
+    if cell_type == "inlineStr":
+        inline = next((child for child in cell if local_name(child.tag) == "is"), None)
+        return format_cell_value(text_content(inline) if inline is not None else "")
+    if value_element is None:
+        return ""
+    raw = value_element.text or ""
+    if cell_type == "s":
+        try:
+            return format_cell_value(shared[int(raw)])
+        except (ValueError, IndexError):
+            return ""
+    if cell_type == "b":
+        return "TRUE" if raw == "1" else "FALSE"
+    return format_cell_value(raw)
+
+def worksheet_rows(zf, sheet_path):
+    shared = shared_strings(zf)
+    root = read_xml(zf, sheet_path)
+    rows = []
+    for row_element in root.iter():
+        if local_name(row_element.tag) != "row":
+            continue
+        row = []
+        for fallback, cell in enumerate(child for child in row_element if local_name(child.tag) == "c"):
+            column = cell_column_index(cell.attrib.get("r", ""), fallback)
+            while len(row) <= column:
+                row.append("")
+            row[column] = cell_value(cell, shared)
+        rows.append(row)
+    return rows
+
+with zipfile.ZipFile(sys.argv[1]) as zf:
+    rows = worksheet_rows(zf, first_sheet_path(zf))
+
+if not any(any(str(cell).strip() for cell in row) for row in rows):
     raise SystemExit("文件为空")
+
 header_row_index = -1
 indexes = None
 for i, row in enumerate(rows[:10]):
@@ -150,13 +260,13 @@ if header_row_index == -1:
         find_indexes(rows[0])
     except ValueError as error:
         raise SystemExit(str(error))
+
 def cell(row, index):
     value = row[index] if index < len(row) else ""
     if value is None:
         return ""
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
     return str(value).strip()
+
 out = []
 for row in rows[header_row_index + 1:]:
     item = {
