@@ -38,7 +38,7 @@ function parseCookies(req) {
 }
 
 function setSessionCookie(res, sessionToken) {
-  res.setHeader("set-cookie", `sid=${encodeURIComponent(sessionToken)}; Path=/; HttpOnly; SameSite=Lax`);
+  res.setHeader("set-cookie", `sid=${encodeURIComponent(sessionToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`);
 }
 
 function clearSessionCookie(res) {
@@ -50,8 +50,8 @@ function getRequestUser(req) {
   if (!sessionToken) return null;
   const user = store.getUserByToken(sessionToken);
   if (!user) return null;
-  const lastSeen = new Date(user.last_seen_at).getTime();
-  if (Date.now() - lastSeen > SESSION_TTL_MS) {
+  const createdAt = new Date(user.created_at).getTime();
+  if (Date.now() - createdAt > SESSION_TTL_MS) {
     store.closeSession(sessionToken);
     return null;
   }

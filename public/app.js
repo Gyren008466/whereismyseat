@@ -1,5 +1,6 @@
 const app = document.getElementById("app");
 const toastEl = document.getElementById("toast");
+const CHAIR_AUTOSAVE_MS = 5000;
 
 const letters = [..."ABCDEFGHIJ".split(""), "空"];
 const defaultColors = {
@@ -22,6 +23,8 @@ const state = {
   chairBrush: "chair",
   chairPreview: false,
   chairDirty: false,
+  chairAutoSaving: false,
+  chairAutoSaveFailed: false,
   activeLetter: "A",
   colors: { ...defaultColors },
   importPreview: null,
@@ -35,6 +38,8 @@ const state = {
   pan: { x: -360, y: -230 },
   zoom: 1
 };
+
+setInterval(autoSaveChairLayout, CHAIR_AUTOSAVE_MS);
 
 function toast(message) {
   toastEl.textContent = message;
@@ -426,6 +431,20 @@ function shell(content) {
 async function saveChairLayout() {
   await api("/api/layout", { method: "PUT", body: JSON.stringify({ ...state.layout, colors: state.colors }) });
   state.chairDirty = false;
+  state.chairAutoSaveFailed = false;
+}
+
+async function autoSaveChairLayout() {
+  if (state.view !== "chairs" || !state.chairDirty || state.chairAutoSaving) return;
+  state.chairAutoSaving = true;
+  try {
+    await saveChairLayout();
+  } catch (error) {
+    if (!state.chairAutoSaveFailed) toast(error.message || "自动保存失败");
+    state.chairAutoSaveFailed = true;
+  } finally {
+    state.chairAutoSaving = false;
+  }
 }
 
 function changedCustomerRows() {

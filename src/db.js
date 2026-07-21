@@ -126,7 +126,7 @@ function getUserByUsername(username) {
 
 function getUserByToken(sessionToken) {
   return db.prepare(`
-    SELECT users.id, users.username, users.role, sessions.token, sessions.last_seen_at
+    SELECT users.id, users.username, users.role, sessions.token, sessions.created_at, sessions.last_seen_at
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token = ? AND sessions.active = 1
@@ -137,7 +137,7 @@ function getActiveSession(userId, ttlMs) {
   const cutoff = new Date(Date.now() - ttlMs).toISOString();
   return db.prepare(`
     SELECT * FROM sessions
-    WHERE user_id = ? AND active = 1 AND last_seen_at > ?
+    WHERE user_id = ? AND active = 1 AND created_at > ?
     ORDER BY last_seen_at DESC
     LIMIT 1
   `).get(userId, cutoff);
@@ -149,7 +149,7 @@ function createSession(userId, sessionToken, options = {}) {
   const maxActive = Math.max(1, Number(options.maxActive || 1));
   if (options.ttlMs) {
     const cutoff = new Date(Date.now() - options.ttlMs).toISOString();
-    db.prepare("UPDATE sessions SET active = 0 WHERE user_id = ? AND last_seen_at <= ?").run(userId, cutoff);
+    db.prepare("UPDATE sessions SET active = 0 WHERE user_id = ? AND created_at <= ?").run(userId, cutoff);
   }
   if (exclusive) {
     db.prepare("UPDATE sessions SET active = 0 WHERE user_id = ?").run(userId);

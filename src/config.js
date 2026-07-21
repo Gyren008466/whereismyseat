@@ -4,7 +4,7 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT_DIR, "data");
 const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, "seat-arranger.sqlite");
 const PORT = Number(process.env.PORT || 3000);
-const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS || 10 * 60 * 1000);
+const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS || 24 * 60 * 60 * 1000);
 
 function requiredPassword(envName) {
   const value = process.env[envName];
