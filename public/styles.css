@@ -744,11 +744,26 @@ input, select {
 }
 
 .chair-stage {
+  position: relative;
   min-width: 1040px;
   margin: 0 auto;
   padding: 18px;
   border-radius: 10px;
   background: var(--dark);
+}
+
+.chair-stats {
+  position: absolute;
+  top: 14px;
+  left: 38px;
+  color: #ef4444;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.45;
+}
+
+.chair-stats b {
+  font-size: 19px;
 }
 
 .fixed-led {

@@ -688,8 +688,20 @@ function seatLetterLimit(letter) {
   return letter === "空" ? 100 : 30;
 }
 
+function chairStats() {
+  const chairs = state.layout.cells.filter(cell => cell.type === "chair");
+  const blankCount = chairs.filter(cell => cell.letter === "空").length;
+  const letterCount = chairs.length - blankCount;
+  return {
+    letterCount,
+    blankCount,
+    totalCount: letterCount + blankCount
+  };
+}
+
 function renderChairEditor() {
   const cells = new Map(state.layout.cells.map(cell => [cellKey(cell.row, cell.col), cell]));
+  const stats = chairStats();
   const letterPanel = h`
     <h2>座位字母</h2>
     <div class="letters">
@@ -738,6 +750,11 @@ function renderChairEditor() {
       <main class="chair-canvas-shell">
         <button class="preview-toggle" id="toggleChairPreview">${state.chairPreview ? "退出预览" : "全局预览"}</button>
         <div class="chair-stage">
+          <div class="chair-stats" aria-label="摆椅子统计">
+            <div>贴字母椅子：<b>${stats.letterCount}</b></div>
+            <div>空座：<b>${stats.blankCount}</b></div>
+            <div>合计：<b>${stats.totalCount}</b></div>
+          </div>
           <div class="fixed-led">LED</div>
           <div class="grid-editor">
             ${Array.from({ length: state.layout.rows * state.layout.cols }, (_, index) => {
