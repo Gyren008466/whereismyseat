@@ -30,7 +30,7 @@ const ADMIN_USERS = [
   }
 ];
 
-const LETTERS = "ABCDEFGHIJ".split("");
+const LETTERS = [..."ABCDEFGHIJ".split(""), "空"];
 const DEFAULT_COLORS = {
   A: "#ef4444",
   B: "#22c55e",
@@ -41,7 +41,8 @@ const DEFAULT_COLORS = {
   G: "#7c3aed",
   H: "#65a30d",
   I: "#475569",
-  J: "#e11d48"
+  J: "#e11d48",
+  空: "#64748b"
 };
 
 module.exports = {

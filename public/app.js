@@ -1,10 +1,11 @@
 const app = document.getElementById("app");
 const toastEl = document.getElementById("toast");
 
-const letters = "ABCDEFGHIJ".split("");
+const letters = [..."ABCDEFGHIJ".split(""), "空"];
 const defaultColors = {
   A: "#ef4444", B: "#22c55e", C: "#2563eb", D: "#d97706", E: "#db2777",
-  F: "#0891b2", G: "#7c3aed", H: "#65a30d", I: "#475569", J: "#e11d48"
+  F: "#0891b2", G: "#7c3aed", H: "#65a30d", I: "#475569", J: "#e11d48",
+  空: "#64748b"
 };
 const UNASSIGNED_VIEW = "__unassigned__";
 const APP_BASE_PATH = (() => {
@@ -658,9 +659,14 @@ function cellKey(row, col) {
 }
 
 function nextSeatNumber(letter) {
+  const limit = seatLetterLimit(letter);
   const used = new Set(state.layout.cells.filter(c => c.type === "chair" && c.letter === letter).map(c => c.seatNumber));
-  for (let i = 1; i <= 30; i++) if (!used.has(i)) return i;
+  for (let i = 1; i <= limit; i++) if (!used.has(i)) return i;
   return null;
+}
+
+function seatLetterLimit(letter) {
+  return letter === "空" ? 100 : 30;
 }
 
 function renderChairEditor() {
@@ -670,14 +676,15 @@ function renderChairEditor() {
     <div class="letters">
       ${letters.map(letter => {
         const count = state.layout.cells.filter(c => c.type === "chair" && c.letter === letter).length;
+        const limit = seatLetterLimit(letter);
         return h`<button class="letter-card ${state.activeLetter === letter ? "active" : ""}" data-letter="${letter}">
           <b style="color:${state.colors[letter]}">${letter}</b>
-          <span>${count}/30</span>
+          <span>${count}/${limit}</span>
           <input class="color-input" type="color" value="${state.colors[letter]}" data-color="${letter}">
         </button>`;
       }).join("")}
     </div>
-    <div class="notice">选中字母后，点哪个空格，哪个空格就生成下一个编号。每个字母最多 30 个椅子。</div>`;
+    <div class="notice">选中字母后，点哪个空格，哪个空格就生成下一个编号。A-J 每个最多 30 个椅子，“空”最多 100 个。</div>`;
   const aislePanel = h`
     <h2>过道刷</h2>
     <div class="brush-guide aisle-guide">
@@ -762,7 +769,7 @@ function renderChairEditor() {
     if (state.chairBrush === "chair") {
       const number = nextSeatNumber(state.activeLetter);
       if (!number) {
-        toast(`${state.activeLetter} 最多只能摆 30 个椅子`);
+        toast(`${state.activeLetter} 最多只能摆 ${seatLetterLimit(state.activeLetter)} 个椅子`);
         return;
       }
       state.layout.cells.push({
