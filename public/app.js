@@ -875,7 +875,7 @@ function renderImport() {
             <thead><tr><th>序号</th><th>客户姓名</th><th>尾号</th><th>客户经理</th><th>签到</th><th>座位</th><th>操作</th></tr></thead>
             <tbody>
               ${rows.map((c, index) => h`<tr data-id="${c.id}" class="${duplicateInfo.duplicateIds.has(String(c.id)) ? "duplicate-customer-row" : ""}">
-                <td class="row-index">${esc(c.sortOrder || index + 1)}</td>
+                <td class="row-index">${index + 1}</td>
                 <td><input data-edit="name" value="${esc(c.name)}" maxlength="6" title="${esc(c.name)}"></td>
                 <td><input data-edit="phoneTail" value="${esc(c.phoneTail)}" maxlength="4"></td>
                 <td><input data-edit="manager" value="${esc(c.manager)}" maxlength="4" title="${esc(c.manager)}"></td>
